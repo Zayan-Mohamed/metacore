@@ -135,9 +135,14 @@ function buildAlerts(d: LiveLatest): Alert[] {
   for (const n of d.module2?.nodes ?? []) {
     if (!n.competence_drop) continue;
     const [isl, a] = n.node.split("/");
+    const { value_threshold: thr, hysteresis_h: hours } = d.module2!;
+    const unfamiliar = `its uncertainty${n.value_u !== undefined ? ` (${n.value_u.toFixed(2)})` : ""} stayed above ${thr.toFixed(2)}, so this state does not look like the states Module 2 was trained on`;
+    const unseen = `only ${Math.round(n.observed_fraction * 100)}% of its inputs were observed, too few to judge it`;
+    const why = n.trigger_reason === "sensing" ? unseen
+      : n.trigger_reason === "both" ? `${unfamiliar}, and ${unseen}` : unfamiliar;
     out.push({ level: "watch", island: isl,
       title: `Module 2 is not confident about ${ISLAND_NAME[isl] ?? isl} ${asset({ asset: a }).toLowerCase()}`,
-      meaning: `Its uncertainty (${n.epistemic_uncertainty.toFixed(2)}) stayed above ${d.module2!.value_threshold.toFixed(2)} for ${d.module2!.hysteresis_h} hours in a row: this state does not look like the states Module 2 was trained on (reason: ${n.trigger_reason}).`,
+      meaning: `For ${hours} hours in a row, ${why}.`,
       next: "In the full system this sends the decision to Module 3's slow, careful path. Until Module 3 is connected it is a flag for a human." });
   }
   const latest = d.ledger?.latest_month ?? m1.ledger_latest_month ?? "2025-12";
@@ -199,6 +204,8 @@ export default function ControlRoute() {
   const next = new Date(d.run.started_at);
   next.setHours(next.getHours() + 1, 5, 0, 0);
   const now0 = d.module4[0];
+  // Live only while the last run is recent and the screen can still reach the store.
+  const live = !error && d.run.status === "ok" && age <= STALE_MIN;
 
   const islandSummary = ISLAND_ORDER.map((isl) => {
     const w = m1.islands[isl];
@@ -231,13 +238,13 @@ export default function ControlRoute() {
           <div>
             <h1 className="cr__large">Northern Islands</h1>
             <p className="cr__secondary">
-              <span className="cr__live">● Live</span> · Forecast issued {hhmm(m1.issued_for)} ·
+              <span className={live ? "cr__live" : "cr__live cr__live--off"}>{live ? "● Live" : "● Not live"}</span> · Forecast issued {hhmm(m1.issued_for)} ·
               updated {age} min ago · next update about {next.toTimeString().slice(0, 5)}
             </p>
           </div>
           <nav className="cr__header-links">
-            <span className={`cr__pill cr__pill--${d.run.status === "ok" && age <= STALE_MIN ? "ok" : "alert"}`}>
-              {d.run.status === "ok" && age <= STALE_MIN ? "✓ System running" : "✕ Needs attention"}
+            <span className={`cr__pill cr__pill--${live ? "ok" : "alert"}`}>
+              {live ? "✓ System running" : "✕ Needs attention"}
             </span>
             <Link to="/modules">How it works</Link>
           </nav>
@@ -263,8 +270,8 @@ export default function ControlRoute() {
                       <Info text={`Forecast demand ${s.now.ad?.demand_kva.toFixed(0)} kVA against ${s.now.ad?.capacity_kva.toFixed(0)} kVA of generators in service.`} />
                     </dd></div>
                   ) : null}
-                  <div><dt>Most vulnerable</dt><dd>
-                    {asset(s.worst.n)} {s.worst.v.toFixed(2)}{s.worst.v > m1.tau ? " · above alert level" : ""}
+                  <div><dt>Highest vulnerability, next 6 hours</dt><dd>
+                    {asset(s.worst.n)} {s.worst.v.toFixed(2)} at {hhmm(m1.horizon_hours[s.worst.n.forecast.stgnn.indexOf(s.worst.v)])}{s.worst.v > m1.tau ? " · above alert level" : ""}
                   </dd></div>
                 </dl>
               </article>
@@ -393,25 +400,26 @@ export default function ControlRoute() {
         <div className="cr__two">
           <section className="cr__card">
             <h2 className="cr__title3">Can we trust the picture? <span className="cr__module">Module 2</span>
-              <Info text="Module 2 estimates how unfamiliar each asset's state is compared with what it learned from (0 = familiar, 1 = completely unfamiliar). If it stays above the threshold for two hours, it flags a competence drop." />
+              <Info text="Module 2 estimates how unfamiliar each asset's state is compared with what it learned from (0 = familiar, 1 = completely unfamiliar). If it stays above the threshold for two hours, it flags a competence drop. Asset condition (fragility) is not one of its inputs, so trusted does not mean healthy." />
             </h2>
             {d.module2 ? (
               <div className="cr__bars">
                 {ISLAND_ORDER.flatMap((isl) => d.module2!.nodes.filter((n) => n.node.startsWith(isl))).map((n) => {
                   const [isl, a] = n.node.split("/");
-                  const high = n.epistemic_uncertainty > d.module2!.value_threshold;
+                  // Compare like with like: the threshold is set on value_u, not the quality-adjusted score.
+                  const high = n.value_u !== undefined && n.value_u > d.module2!.value_threshold;
                   return (
                     <div key={n.node} className="cr__brow">
                       <span>{ISLAND_NAME[isl]} · {asset({ asset: a })}</span>
-                      <span className="cr__track" title={`Uncertainty ${n.epistemic_uncertainty.toFixed(3)}`}>
-                        <span style={{ width: `${Math.min(100, n.epistemic_uncertainty * 100)}%`, background: high ? "var(--amber)" : "var(--blue)" }} />
+                      <span className="cr__track" title={`Uncertainty ${n.value_u?.toFixed(3) ?? "not stored for this run"}; after allowing for unobserved inputs ${n.epistemic_uncertainty.toFixed(3)}`}>
+                        <span style={{ width: `${Math.min(100, (n.value_u ?? 0) * 100)}%`, background: high ? "var(--amber)" : "var(--blue)" }} />
                         <span className="cr__thr" style={{ left: `${d.module2!.value_threshold * 100}%` }} />
                       </span>
                       <span className="cr__bval">{n.competence_drop ? "! not trusted" : high ? "rising" : "trusted"}</span>
                     </div>
                   );
                 })}
-                <p className="cr__footnote">Line on each bar: the threshold ({d.module2.value_threshold.toFixed(2)}). {Math.round((d.module2.nodes[0]?.observed_fraction ?? 0) * 100)}% of inputs are directly observed; the rest are modelled.</p>
+                <p className="cr__footnote">Line on each bar: the threshold ({d.module2.value_threshold.toFixed(2)}). {Math.round((d.module2.nodes[0]?.observed_fraction ?? 0) * 100)}% of inputs are directly observed; the rest are modelled. Asset condition is not an input: "trusted" does not mean healthy.</p>
               </div>
             ) : <p className="cr__secondary">Module 2 did not run this hour.</p>}
           </section>
