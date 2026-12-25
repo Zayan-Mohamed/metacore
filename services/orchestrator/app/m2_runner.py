@@ -3,7 +3,10 @@
 Run as its own process (the orchestrator pipes the M1 contract states in on stdin), with
 Module 2's directory on the path, exactly as its own ``serve_real.py`` loads the engine. Nothing
 of Module 2's logic is reimplemented here: this calls ``OnnxAUQ.score_state`` per node and returns
-the M2 -> M3 contract message for each.
+the M2 -> M3 contract message for each, plus ``value_u``.
+
+``epistemic_uncertainty`` in that message is quality-adjusted (u'), while ``value_threshold`` is
+calibrated on the unadjusted value uncertainty. ``value_u`` is the number to compare with it.
 
 The trigger keeps Module 2's configured hysteresis (a drop must hold for two consecutive
 hours), so each node is scored as a two-hour stream: the previous hour, then this one.
@@ -26,6 +29,7 @@ def main() -> int:
     sys.path.insert(0, str(M2_DIR))
     try:
         import serve_real
+        from sanitize import sanitize_state
     except Exception as exc:  # noqa: BLE001
         print(f"Module 2 could not be imported: {exc}", file=sys.stderr)
         return 2
@@ -43,7 +47,9 @@ def main() -> int:
         auq.reset()
         auq.score_state(prev[node_id], payload["quality_mask"])
         out = auq.score_state(features, payload["quality_mask"])
-        nodes.append({"node": node_id, **asdict(out)})
+        clean = sanitize_state(features, payload["quality_mask"])
+        value_u = float(auq.uncertainty(auq.evidence(clean.features))[0])
+        nodes.append({"node": node_id, "value_u": value_u, **asdict(out)})
     print(json.dumps({
         "head": "real", "artifact": serve_real.MODEL_PATH.name, "class_names": class_names,
         "value_threshold": float(auq.value_threshold), "hysteresis_h": auq.hysteresis,
