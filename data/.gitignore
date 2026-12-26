@@ -26,8 +26,9 @@ external/**
 !raw/open_meteo/*.csv
 !raw/open_meteo/manifest.json
 
-# external/ stays ignored in full. The CEB workbook is state-entity data provided for calibration
-# and is not ours to redistribute; ADR 0004's synthetic fallback is what makes that survivable.
+# external/ is ignored except the CEB workbook, which the team confirmed CEB approved for public
+# use (2026-12-26). Everything else there stays out; ADR 0004's synthetic fallback still holds.
+!external/ceb_jaffna/Generation_2024_2025.xlsx
 
 !**/.gitkeep
 !**/README.md

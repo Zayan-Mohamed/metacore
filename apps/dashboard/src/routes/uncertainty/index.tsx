@@ -332,7 +332,7 @@ function BaselineBars({ rows }: { rows: BaselineRow[] }) {
 export default function UncertaintyRoute() {
   const [novelty, setNovelty] = useState(SCENARIOS[0].novelty);
   const [observedFraction, setObservedFraction] = useState(SCENARIOS[0].observedFraction);
-  const [head, setHead] = useState<Module2Head>("synthetic");
+  const [head, setHead] = useState<Module2Head>("real");
   const [realHour, setRealHour] = useState(REAL_HOURS[1].timestamp);
   const [headError, setHeadError] = useState<string | null>(null);
 
@@ -447,7 +447,7 @@ export default function UncertaintyRoute() {
           </div>
         </header>
 
-        {result.source === "fallback" && (
+        {result.source === "fallback" && !pending && (
           <div className="uncertainty__offline" role="alert">
             <strong>Not the engine.</strong> The gateway is unreachable, so these are
             illustrative curves with the engine&rsquo;s thresholds — the shape is right,

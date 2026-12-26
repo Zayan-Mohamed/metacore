@@ -27,9 +27,10 @@ worth naming: each regeneration of `island_load_hourly.csv` adds ~4 MB to histor
 dataset grows past a few tens of MB, revisit this — a working remote (a SLIIT server over SSH, or
 a private Google OAuth client) drops back in as one line in `.dvc/config`, and nothing else moves.
 
-`external/` stays git-ignored in full. The CEB workbook is state-entity data provided for
-calibration and is not ours to redistribute, which is exactly what ADR 0004's synthetic fallback
-(`task data:synthetic`) exists to survive.
+`external/` is git-ignored except `ceb_jaffna/Generation_2024_2025.xlsx`, which is tracked: the
+team confirmed on 2026-12-26 that CEB approved its public use. Everything else under `external/`
+stays out. It is still never a build requirement (ADR 0004's synthetic fallback,
+`task data:synthetic`).
 
 | Path | Source | Use |
 |---|---|---|

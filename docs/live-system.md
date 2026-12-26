@@ -37,6 +37,53 @@ cd apps/dashboard && GATEWAY_URL=http://127.0.0.1:8010 pnpm dev     # → http:/
 `python -m app.pipeline once` runs a single hour. The laptop must stay awake: an hour missed
 while it sleeps is simply not forecast. When it wakes, the next run catches up.
 
+## Run it on Windows (PowerShell)
+
+Needs PostgreSQL 18, `uv`, Node.js and Module 2's `edl_real.onnx`. All commands start at the
+repository root. Run the first block once.
+
+```powershell
+uv sync --all-packages --all-extras
+corepack pnpm install
+cd services\learned\module2_auq_engine
+uv run python train_real.py
+uv run python export_onnx.py --real
+cd ..\..\..
+$pg = "C:\Program Files\PostgreSQL\18\bin"
+& "$pg\initdb.exe" -D "$HOME\.metacore\pgdata" -U metacore -A trust -E UTF8
+```
+
+Start the database (once per boot), then create the two databases (first time only; the second
+one is for the tests):
+
+```powershell
+$pg = "C:\Program Files\PostgreSQL\18\bin"
+& "$pg\pg_ctl.exe" -D "$HOME\.metacore\pgdata" -o "-p 5433 -c listen_addresses=127.0.0.1" -l "$HOME\.metacore\postgres.log" start
+& "$pg\createdb.exe" -h 127.0.0.1 -p 5433 -U metacore metacore
+& "$pg\createdb.exe" -h 127.0.0.1 -p 5433 -U metacore metacore_test
+```
+
+Then use one window each, and leave all three open:
+
+```powershell
+# the hourly pipeline (runs now, then at five past every hour)
+cd services\orchestrator; $env:PYTHONUTF8 = "1"; ..\..\.venv\Scripts\python.exe -m app.pipeline run
+```
+
+```powershell
+# the gateway
+uv run uvicorn gateway.main:app --app-dir services/gateway --port 8010
+```
+
+```powershell
+# the dashboard, at http://localhost:5173
+cd apps\dashboard; $env:GATEWAY_URL = "http://127.0.0.1:8010"; corepack pnpm dev
+```
+
+`-A trust` lets any program on this computer connect without a password. That is acceptable only
+because the database listens on 127.0.0.1; do not use it on a shared or networked machine.
+If port 5433 is taken, pick another and set `METACORE_DB_URL` in the pipeline and gateway windows.
+
 ## On the home server (Raspberry Pi)
 
 `docker-compose.yml` has the `db` service under profile `live`. Set `METACORE_DB_PASSWORD`. The

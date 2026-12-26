@@ -3,8 +3,10 @@
 Source: Ceylon Electricity Board / Electricity Distribution Lanka (EDL), Northern Province
 Division 1 (Jaffna). Obtained 2026-08-19 via Electrical Superintendent Mr. Ramaneetharan.
 
-**Governance:** academic use only. The raw blobs (`*.pdf`, `*.xlsx`) are git-ignored per
-[`data/README.md`](../../README.md). Calibration input only — never a build dependency.
+**Governance:** `Generation_2024_2025.xlsx` is tracked in git; the team confirmed on 2026-12-26
+that CEB approved its public use. The PDF and any other raw blob stay git-ignored and academic
+use only, per [`data/README.md`](../../README.md). Calibration input only — never a build
+dependency.
 
 ## Files
 

@@ -97,6 +97,7 @@
   font-size: 14px;
 }
 .cr__live { color: var(--cr-ok); font-weight: 600; }
+.cr__live--off { color: var(--amber); }
 
 /* pills: symbol + word */
 .cr__pill {

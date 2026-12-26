@@ -986,7 +986,7 @@ export interface LiveLatest {
   };
   module2: {
     head: string; class_names: string[]; value_threshold: number; hysteresis_h: number;
-    nodes: { node: string; epistemic_uncertainty: number; competence_drop: boolean; trigger_reason: string;
+    nodes: { node: string; value_u?: number; epistemic_uncertainty: number; competence_drop: boolean; trigger_reason: string;
       state_class: number; class_probabilities: number[]; observed_fraction: number }[];
   } | null;
   module3: { connected: boolean; reason: string; owner: string };
