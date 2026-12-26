@@ -677,6 +677,6 @@ What to read from this:
 `score(..., external_alert=True)` fires the trigger at once and reports reason `value`, so the
 M2 to M3 message is unchanged.
 
-The live pipeline supplies it: `services/orchestrator/app/m2_runner.py` passes a warning when
-Module 4 rates the current or previous hour SEVERE or worse, and reports `hazard_level` and
-`storm_alert`. It uses present weather, so it is not an early warning.
+The live pipeline supplies it: `services/orchestrator/app/storm_runner.py` asks Module 4 for the
+storm level, and `m2_runner.py` passes a warning when the current or previous hour is SEVERE or
+worse, reporting `hazard_level` and `storm_alert`. It uses present weather, so it is not an early warning.

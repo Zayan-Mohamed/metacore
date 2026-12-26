@@ -132,19 +132,28 @@ function buildAlerts(d: LiveLatest): Alert[] {
         ? "Clears when a newer CEB ledger page shows the plant running again. If the battery has been replaced, ask CEB for the 2026 pages."
         : "Watch the next runs; Module 4 shows whether the grid itself stays within limits." });
   }
+  let stormOnly = 0; // flagged only by the storm warning, so shown once, not per asset
   for (const n of d.module2?.nodes ?? []) {
     if (!n.competence_drop) continue;
     const [isl, a] = n.node.split("/");
-    const { value_threshold: thr, hysteresis_h: hours } = d.module2!;
+    const { value_threshold: thr, hysteresis_h: hours, storm_alert } = d.module2!;
+    const stormValue = storm_alert && (n.value_u ?? 0) <= thr;
+    if (stormValue && n.trigger_reason === "value") { stormOnly += 1; continue; }
     const unfamiliar = `its uncertainty${n.value_u !== undefined ? ` (${n.value_u.toFixed(2)})` : ""} stayed above ${thr.toFixed(2)}, so this state does not look like the states Module 2 was trained on`;
     const unseen = `only ${Math.round(n.observed_fraction * 100)}% of its inputs were observed, too few to judge it`;
+    // a storm warning counts as "value", so do not call a familiar state unfamiliar
+    const value = stormValue ? "the weather is at storm level" : unfamiliar;
     const why = n.trigger_reason === "sensing" ? unseen
-      : n.trigger_reason === "both" ? `${unfamiliar}, and ${unseen}` : unfamiliar;
+      : n.trigger_reason === "both" ? `${value}, and ${unseen}` : value;
     out.push({ level: "watch", island: isl,
       title: `Module 2 is not confident about ${ISLAND_NAME[isl] ?? isl} ${asset({ asset: a }).toLowerCase()}`,
-      meaning: `For ${hours} hours in a row, ${why}.`,
+      meaning: stormValue ? `Because ${why}.` : `For ${hours} hours in a row, ${why}.`,
       next: "In the full system this sends the decision to Module 3's slow, careful path. Until Module 3 is connected it is a flag for a human." });
   }
+  if (stormOnly) out.push({ level: "watch",
+    title: `Storm weather: Module 2 has flagged ${stormOnly} of ${d.module2!.nodes.length} assets`,
+    meaning: "Module 4 rates the weather as a storm, now or in the past hour. The flag comes from that warning, not from Module 2's own uncertainty.",
+    next: "In the full system this sends the decision to Module 3's slow, careful path. Until Module 3 is connected it is a flag for a human." });
   const latest = d.ledger?.latest_month ?? m1.ledger_latest_month ?? "2025-12";
   for (const f of d.ledger?.recent_files ?? []) {
     if (minutesSince(f.received) > 24 * 60) continue;
@@ -419,7 +428,7 @@ export default function ControlRoute() {
                     </div>
                   );
                 })}
-                <p className="cr__footnote">Line on each bar: the threshold ({d.module2.value_threshold.toFixed(2)}). {Math.round((d.module2.nodes[0]?.observed_fraction ?? 0) * 100)}% of inputs are directly observed; the rest are modelled. Asset condition is not an input: "trusted" does not mean healthy.</p>
+                <p className="cr__footnote">Line on each bar: the threshold ({d.module2.value_threshold.toFixed(2)}). {Math.round((d.module2.nodes[0]?.observed_fraction ?? 0) * 100)}% of inputs are directly observed; the rest are modelled. Asset condition is not an input: "trusted" does not mean healthy.{d.module2.storm_alert ? " Storm warning active: flags are raised even where the bar is below the line." : ""}</p>
               </div>
             ) : <p className="cr__secondary">Module 2 did not run this hour.</p>}
           </section>

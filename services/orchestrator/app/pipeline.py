@@ -60,6 +60,13 @@ def current_hour() -> str:
     return datetime.now().astimezone().strftime("%Y-%m-%dT%H:00")
 
 
+def _weather_at(m1: dict, offset: int) -> dict:
+    """Wind and rain per island; offset 1 is the current hour, 0 the one before it."""
+    # the islands block holds 24 h of history, then the forecast hours
+    return {k: {isl: d[k][22 + offset] for isl, d in m1["islands"].items()}
+            for k in ("wind_50m_ms", "precip_mm_hr")}
+
+
 def run_once(now: str | None = None) -> dict:
     now = now or current_hour()
     conn = db.connect()
@@ -99,12 +106,21 @@ def run_once(now: str | None = None) -> dict:
         return {"run_id": run_id, "status": "failed", "errors": errors}
 
     node_ids = [n["id"] for n in m1["nodes"]]
+    storm = []  # Module 4's level for the previous hour and this one; M2 still runs without it
+    try:
+        out, stage_ms["storm"] = _run("storm", [str(APP / "storm_runner.py")],
+                                      {"meteorology": [_weather_at(m1, 0), _weather_at(m1, 1)]})
+        storm = out["hours"]
+    except (StageFailed, KeyError, IndexError) as exc:
+        errors.append(f"storm level: {exc}")
+        status = "partial"
     try:
         m2, stage_ms["module2"] = _run("module2", [str(APP / "m2_runner.py")], {
             "node_ids": node_ids,
             "node_features": m1["contract_state"]["node_features"],
             "node_features_prev": m1["contract_state_prev"]["node_features"],
-            "quality_mask": m1["contract_state"]["quality_mask"]})
+            "quality_mask": m1["contract_state"]["quality_mask"],
+            "storm": storm})
         conn.execute("INSERT INTO uncertainty (run_id, payload) VALUES (%s, %s)",
                      (run_id, db.Jsonb(m2)))
     except StageFailed as exc:
@@ -112,10 +128,7 @@ def run_once(now: str | None = None) -> dict:
         status = "partial"
 
     try:
-        t = 23  # the islands block holds 24 h of history, then the forecast hours
-        met = [{k: {isl: d[k][t + lead] for isl, d in m1["islands"].items()}
-                for k in ("wind_50m_ms", "precip_mm_hr")}
-               for lead in range(len(m1["snapshots"]))]
+        met = [_weather_at(m1, 1 + lead) for lead in range(len(m1["snapshots"]))]
         m4, stage_ms["module4"] = _run("module4", [str(APP / "m4_runner.py")],
                                        {"snapshots": m1["snapshots"], "meteorology": met})
         for h in m4["hours"]:
