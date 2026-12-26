@@ -1,40 +1,14 @@
-"""Real Module 1 states, with a 3-class label discretised from M1's vulnerability proxy V.
+"""Real M1 states with a 3-class label cut from M1's vulnerability proxy V.
 
-This is the real-data counterpart to `synthetic_data.py`. It exists because the head
-trained on synthetic draws reads a real M1 row as fully out of distribution: the
-normalisation card's statistics for the five electrical features come from synthetic
-spreads where `voltage_pu` ~ 1.0 +/- 0.021, while a real offline row carries 0.0 there.
-That is z = -48 sigma on one column and ~22 sigma RMS across the five, against an evidence
-regulariser trained to drive evidence to zero at 4 sigma -- so u = 1.0 was the correct
-answer to a row that far outside the fitted distribution, not a bug. Refitting the card on
-the distribution below is the root fix.
+The synthetic head's card does not fit real rows (they read as u = 1.0), so it is refitted
+on this distribution.
 
-WHAT THE LABEL IS, AND IS NOT
------------------------------
-M1's `module1.train.target` builds a continuous per-node vulnerability
+THE LABEL is not an observation. V is M1's constructed mix of hazard, fragility and load;
+no dataset records real asset safety. PROXY_DISCLOSURE goes into every metrics file.
 
-    V = w_H * E_type * H  +  w_F * F  +  w_S * S
-
-from hazard (NASA POWER wind + rain), fragility (asset type, raised by the *previous*
-month's ledger decay) and electrical stress (load over installed capacity). M1 is explicit
-that this is "a constructed proxy, never an observation", carried as QUALITY_INTERPOLATED.
-
-Discretising it into three classes therefore gives a *traceable* label, not an observed
-safety class. No dataset anywhere records how vulnerable a microgrid asset actually was.
-`PROXY_DISCLOSURE` below is carried into every metrics artifact this module writes, so the
-numbers cannot be read off a results table without it.
-
-LEAKAGE
--------
-Four guards, two of them inherited from M1:
-
-* the class cuts are quantiles of the TRAINING split only, applied to every row;
-* M1 scales the hazard on training-split quantiles only;
-* M1 lags the fragility decay by one month, because an operator only has last month's
-  ledger;
-* and one that is this module's own: M1's model inputs carry `vulnerability` as a history
-  feature, which is the label itself. The 28-feature contract does not include it, so
-  mapping through the contract drops it by construction -- see `_contract_rows`.
+LEAKAGE GUARDS: class cuts from the training split only; M1 scales hazard on training
+data only and lags fragility by a month; `vulnerability` (the label) is left out of the
+28 inputs.
 """
 
 from __future__ import annotations
@@ -106,13 +80,9 @@ class RealStates:
 
 
 def _contract_rows(x_m1: np.ndarray) -> np.ndarray:
-    """M1's (T, N, F) model inputs -> (T, N, 28) contract rows.
+    """M1's (T, N, F) inputs -> (T, N, 28) contract rows.
 
-    M1's first 23 model features are exactly the contract's 23 non-electrical features in
-    the same order -- asserted here, not assumed, so a reordering upstream fails loudly
-    rather than silently scrambling columns. The remaining two M1 inputs are `fragility`
-    and `vulnerability`; `vulnerability` IS the label, so stopping at column 23 is what
-    keeps the label out of M2's inputs.
+    Asserts the column order matches, and stops at column 23 so the label never gets in.
     """
     from module1.train.dataset import FEATURES
 
@@ -180,13 +150,7 @@ def load(weighting: str = DEFAULT_WEIGHTING,
 
 
 def class_weights(y: np.ndarray, n_classes: int = len(CLASS_NAMES)) -> np.ndarray:
-    """Inverse-frequency weights, normalised to mean 1.
-
-    `critical` is ~5% of rows at the q0.70/q0.95 cuts, so an unweighted Bayes-risk loss
-    buys most of its accuracy by never predicting it. Normalising to mean 1 keeps the loss
-    on the same scale as the unweighted one, so the existing KL annealing schedule still
-    applies unchanged.
-    """
+    """Inverse-frequency weights with mean 1, so `critical` (~5%) is not ignored."""
     counts = np.bincount(y, minlength=n_classes).astype(float)
     counts[counts == 0] = 1.0
     w = counts.sum() / (n_classes * counts)

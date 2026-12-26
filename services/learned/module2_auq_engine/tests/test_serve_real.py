@@ -1,19 +1,7 @@
-"""The real head's one-shot serving path, and the debounce it has to answer on.
+"""Regression test: one-shot serving must be able to fire.
 
-Regression for a silent under-fire: `serve_real.score_state` makes exactly one scoring call,
-but `OnnxAUQ.load` reads `hysteresis` from config.yaml, where it is 2 for the streaming path.
-A debounce of 2 can never latch on one call, so the gate returned `trigger: False,
-reason: "none"` for a state at u = 1.0 -- the most out-of-distribution reading the metric can
-express. `ONESHOT_HYSTERESIS` existed for this and was never applied.
-
-Both axes are covered, because both were dead: the value threshold and the sensing floor are
-OR'd but share the one debounce counter. The streaming test is the other half of the fix --
-the one-shot override must not leak into `load_engine`, or a caller that scores consecutive
-hours through the returned engine would start firing on single-hour spikes.
-
-Exports a tiny model and writes a stand-in card rather than leaning on the committed
-edl_real.onnx, for the reason test_onnx.py gives: that artifact is git-ignored and derived, so
-a test that needed it could not run on a clean checkout or in CI.
+With config hysteresis 2 a single call never latched, so u = 1.0 reported no trigger.
+Both axes are covered, and the override must not leak into streaming.
 """
 
 import json
@@ -54,11 +42,7 @@ def tiny_onnx(tmp_path_factory):
 
 @pytest.fixture
 def stand_in(tiny_onnx, monkeypatch):
-    """Point serve_real at the tiny graph and a card carrying a chosen value threshold.
-
-    The of_floor and hysteresis still come from the module's real config.yaml, which is the
-    point: the test asserts the one-shot path answers correctly *while* config.yaml says 2.
-    """
+    """Point serve_real at a tiny model; floor and hysteresis still come from config.yaml."""
     def _install(value_threshold: float):
         card = {
             "artifact": tiny_onnx.name,
@@ -134,12 +118,7 @@ def test_an_ordinary_state_still_does_not_fire(stand_in):
 
 
 def test_load_engine_keeps_the_configured_hysteresis_for_streaming(stand_in):
-    """The one-shot override belongs to score_state alone.
-
-    A streaming caller scores the previous hour and then this one precisely so a drop must hold
-    for two consecutive hours before it reaches M3. If the override leaked into load_engine,
-    such a caller would fire on a single-hour spike and the debounce would be gone entirely.
-    """
+    """The one-shot override must not reach streaming callers, or single spikes would fire."""
     stand_in(ALWAYS_OVER)
     auq, _ = serve_real.load_engine()
     assert auq.hysteresis == _config_hysteresis()

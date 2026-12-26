@@ -1,0 +1,403 @@
+{
+  "seeds": 5,
+  "epochs": 120,
+  "ensemble_size": 5,
+  "n_train": 32820,
+  "n_test": 22080,
+  "label_disclosure": "The 3-class label is discretised from M1's constructed vulnerability proxy V (module1.train.target: hazard x exposure + fragility + stress), which M1 documents as a constructed proxy, never an observation, and carries as QUALITY_INTERPOLATED. No dataset records an observed microgrid safety class. Class cuts are quantiles of the TRAINING split only. Accuracy and ECE are therefore measured against a constructed target: they state internal consistency with M1's proxy, not the prediction of real asset failures.",
+  "ood_disclosure": "OOD detection is evaluated ONLY as the Eluvaitivu per-plant monthly case study (eluvaitivu_decay.py experiment B), n = 1 episode / 3 decay plant-months. No OOD detection rate is claimed on hourly island-aggregate data: island_load_hourly.csv sums both Eluvaitivu plants, attenuating the event 7.1x (the plant falls 73.4% while island demand falls 10.3%), and the same-season control AUROC there is 0.500.",
+  "classification_on_real_hourly_states": {
+    "softmax": {
+      "accuracy": {
+        "mean": 0.8307,
+        "std": 0.0034
+      },
+      "ece": {
+        "mean": 0.1417,
+        "std": 0.0042
+      },
+      "aurc": {
+        "mean": 0.1158,
+        "std": 0.0111
+      },
+      "macro_recall": {
+        "mean": 0.7293,
+        "std": 0.005
+      }
+    },
+    "mc_dropout": {
+      "accuracy": {
+        "mean": 0.8487,
+        "std": 0.0082
+      },
+      "ece": {
+        "mean": 0.0772,
+        "std": 0.0067
+      },
+      "aurc": {
+        "mean": 0.0734,
+        "std": 0.0016
+      },
+      "macro_recall": {
+        "mean": 0.7489,
+        "std": 0.0118
+      }
+    },
+    "ensemble": {
+      "accuracy": {
+        "mean": 0.8321,
+        "std": 0.0019
+      },
+      "ece": {
+        "mean": 0.1208,
+        "std": 0.0044
+      },
+      "aurc": {
+        "mean": 0.098,
+        "std": 0.0028
+      },
+      "macro_recall": {
+        "mean": 0.7298,
+        "std": 0.0047
+      }
+    },
+    "edl": {
+      "accuracy": {
+        "mean": 0.862,
+        "std": 0.0035
+      },
+      "ece": {
+        "mean": 0.0651,
+        "std": 0.0115
+      },
+      "aurc": {
+        "mean": 0.0803,
+        "std": 0.0072
+      },
+      "macro_recall": {
+        "mean": 0.7742,
+        "std": 0.0058
+      }
+    },
+    "edl_no_ood_reg": {
+      "accuracy": {
+        "mean": 0.8634,
+        "std": 0.0029
+      },
+      "ece": {
+        "mean": 0.0678,
+        "std": 0.0009
+      },
+      "aurc": {
+        "mean": 0.0744,
+        "std": 0.0011
+      },
+      "macro_recall": {
+        "mean": 0.7727,
+        "std": 0.0033
+      }
+    }
+  },
+  "ood_case_study": {
+    "softmax": {
+      "auroc": {
+        "mean": 0.2978,
+        "std": 0.293
+      },
+      "aupr": {
+        "mean": 0.0856,
+        "std": 0.0422
+      },
+      "fpr95": {
+        "mean": 0.82,
+        "std": 0.2683
+      }
+    },
+    "mc_dropout": {
+      "auroc": {
+        "mean": 0.5089,
+        "std": 0.2436
+      },
+      "aupr": {
+        "mean": 0.1041,
+        "std": 0.0559
+      },
+      "fpr95": {
+        "mean": 0.6,
+        "std": 0.1944
+      }
+    },
+    "ensemble": {
+      "auroc": {
+        "mean": 0.5711,
+        "std": 0.2467
+      },
+      "aupr": {
+        "mean": 0.1267,
+        "std": 0.0653
+      },
+      "fpr95": {
+        "mean": 0.48,
+        "std": 0.2755
+      }
+    },
+    "edl": {
+      "auroc": {
+        "mean": 0.9378,
+        "std": 0.032
+      },
+      "aupr": {
+        "mean": 0.4424,
+        "std": 0.0548
+      },
+      "fpr95": {
+        "mean": 0.1,
+        "std": 0.0745
+      }
+    },
+    "edl_no_ood_reg": {
+      "auroc": {
+        "mean": 0.4867,
+        "std": 0.1643
+      },
+      "aupr": {
+        "mean": 0.0923,
+        "std": 0.0299
+      },
+      "fpr95": {
+        "mean": 0.64,
+        "std": 0.1535
+      }
+    }
+  },
+  "value_threshold": {
+    "mean": 0.9104,
+    "std": 0.0301
+  },
+  "robustness_edl": {
+    "clean": {
+      "accuracy": {
+        "mean": 0.862,
+        "std": 0.0035
+      },
+      "u": {
+        "mean": 0.1804,
+        "std": 0.0129
+      },
+      "u_quality": {
+        "mean": 0.2625,
+        "std": 0.0104
+      },
+      "fires": {
+        "mean": 0.0686,
+        "std": 0.0153
+      }
+    },
+    "noise_0.1": {
+      "accuracy": {
+        "mean": 0.8558,
+        "std": 0.0024
+      },
+      "u": {
+        "mean": 0.1819,
+        "std": 0.0126
+      },
+      "u_quality": {
+        "mean": 0.264,
+        "std": 0.0102
+      },
+      "fires": {
+        "mean": 0.0701,
+        "std": 0.0156
+      }
+    },
+    "noise_0.25": {
+      "accuracy": {
+        "mean": 0.8293,
+        "std": 0.0026
+      },
+      "u": {
+        "mean": 0.1902,
+        "std": 0.012
+      },
+      "u_quality": {
+        "mean": 0.2726,
+        "std": 0.0099
+      },
+      "fires": {
+        "mean": 0.0776,
+        "std": 0.0149
+      }
+    },
+    "noise_0.5": {
+      "accuracy": {
+        "mean": 0.7693,
+        "std": 0.0068
+      },
+      "u": {
+        "mean": 0.2142,
+        "std": 0.0134
+      },
+      "u_quality": {
+        "mean": 0.2976,
+        "std": 0.0125
+      },
+      "fires": {
+        "mean": 0.0991,
+        "std": 0.0161
+      }
+    },
+    "noise_1.0": {
+      "accuracy": {
+        "mean": 0.6572,
+        "std": 0.0062
+      },
+      "u": {
+        "mean": 0.3088,
+        "std": 0.0294
+      },
+      "u_quality": {
+        "mean": 0.3886,
+        "std": 0.0279
+      },
+      "fires": {
+        "mean": 0.195,
+        "std": 0.0337
+      }
+    },
+    "noise_2.0": {
+      "accuracy": {
+        "mean": 0.5499,
+        "std": 0.0071
+      },
+      "u": {
+        "mean": 0.5663,
+        "std": 0.0528
+      },
+      "u_quality": {
+        "mean": 0.6199,
+        "std": 0.0465
+      },
+      "fires": {
+        "mean": 0.4848,
+        "std": 0.0652
+      }
+    },
+    "missing_0.25": {
+      "accuracy": {
+        "mean": 0.7515,
+        "std": 0.0732
+      },
+      "u": {
+        "mean": 0.1835,
+        "std": 0.0113
+      },
+      "u_quality": {
+        "mean": 0.2988,
+        "std": 0.0249
+      },
+      "fires": {
+        "mean": 0.6239,
+        "std": 0.515
+      }
+    },
+    "missing_0.5": {
+      "accuracy": {
+        "mean": 0.6883,
+        "std": 0.062
+      },
+      "u": {
+        "mean": 0.1446,
+        "std": 0.0226
+      },
+      "u_quality": {
+        "mean": 0.2841,
+        "std": 0.0522
+      },
+      "fires": {
+        "mean": 0.8061,
+        "std": 0.4335
+      }
+    },
+    "missing_0.75": {
+      "accuracy": {
+        "mean": 0.5924,
+        "std": 0.0531
+      },
+      "u": {
+        "mean": 0.1026,
+        "std": 0.0303
+      },
+      "u_quality": {
+        "mean": 0.3288,
+        "std": 0.0877
+      },
+      "fires": {
+        "mean": 1.0,
+        "std": 0.0
+      }
+    },
+    "spike": {
+      "accuracy": {
+        "mean": 0.579,
+        "std": 0.0072
+      },
+      "u": {
+        "mean": 0.5293,
+        "std": 0.0723
+      },
+      "u_quality": {
+        "mean": 0.5852,
+        "std": 0.0649
+      },
+      "fires": {
+        "mean": 0.4464,
+        "std": 0.0846
+      }
+    },
+    "ditwah_hours": {
+      "accuracy": {
+        "mean": 0.905,
+        "std": 0.0112
+      },
+      "u": {
+        "mean": 0.168,
+        "std": 0.0142
+      },
+      "u_quality": {
+        "mean": 0.2503,
+        "std": 0.0146
+      },
+      "fires": {
+        "mean": 0.0585,
+        "std": 0.0164
+      },
+      "n": {
+        "mean": 1440.0,
+        "std": 0.0
+      }
+    },
+    "other_test_hours": {
+      "accuracy": {
+        "mean": 0.859,
+        "std": 0.0043
+      },
+      "u": {
+        "mean": 0.1813,
+        "std": 0.0141
+      },
+      "u_quality": {
+        "mean": 0.2634,
+        "std": 0.0117
+      },
+      "fires": {
+        "mean": 0.0693,
+        "std": 0.0165
+      },
+      "n": {
+        "mean": 20640.0,
+        "std": 0.0
+      }
+    }
+  }
+}

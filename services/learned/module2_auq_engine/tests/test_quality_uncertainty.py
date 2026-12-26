@@ -1,11 +1,5 @@
-"""Epistemic uncertainty has two independent axes, and the gate fires on either.
-
-  * value   -- the state is unlike anything seen in training (cyclone)
-  * quality -- the state is mostly interpolated or missing (comms blackout)
-
-The second axis is what makes M1's QualityMask load-bearing rather than metadata:
-observed_fraction discounts the evidence, so a state M1 could only interpolate
-cannot be scored as confidently as one it measured.
+"""Uncertainty has two axes, value (unusual state) and quality (poorly observed), and the
+gate fires on either.
 """
 
 import json

@@ -4,14 +4,8 @@
     python export_onnx.py
     python bench_latency.py
 
-The measurement this file exists to get right: **a gate scores one state per control
-step**, so its cost is the latency of a single call, not the amortised cost of a large
-batch. Dividing a batch-1000 forward pass by 1000 hides per-call dispatch and kernel
-launch entirely and reports a number the real path never sees. Both are printed, with the
-ratio, so the difference is on the record rather than implied.
-
-p99 matters as much as p50 here: M3 budgets deliberation against a step deadline, and a
-tail that blows the budget is a missed step, not a slow one.
+The gate scores one state per control step, so single-call latency is what counts, not
+time per row of a large batch. p99 matters too: a slow tail is a missed step.
 """
 
 import json
@@ -89,11 +83,7 @@ def main():
     def onnx_fn(x):
         return session.run(None, {"state": x})[0]
 
-    # The exported artifact is fixed at batch 1, so it cannot be run batched at all --
-    # feeding it 1000 rows is an InvalidArgument, not a slow path. The amortised figure is
-    # therefore torch-only, which is the comparison that matters anyway: the ms/sample
-    # column in comparison_table.json is torch-eager amortised, and this is how much
-    # rosier that is than what the gate pays.
+    # The exported graph is fixed at batch 1, so the amortised figure is torch-only.
     torch_row = {"backend": "torch-eager", **percentiles(torch_fn, x1_t),
                  "amortised_batch1000_ms_per_sample": amortised(torch_fn, xb_t)}
     torch_row["amortised_optimism_ratio"] = (

@@ -1,19 +1,6 @@
-"""The real Eluvaitivu degradation, at both resolutions.
+"""The real Eluvaitivu degradation at both resolutions.
 
-These tests pin the honest findings and nothing else. In particular there is deliberately
-NO assertion that the island-aggregate decay-vs-nominal AUROC is high: it is ~0.85, and
-the same-season control shows that figure is October rather than the collapse. Asserting
-it would lock in an artefact.
-
-What is asserted:
-
-  A  the seasonal control lands near chance -- the negative result is real, not a
-     training accident, and the naive figure is meaningfully above it
-  B  uncertainty rises on the flagged plant-months at the per-plant monthly resolution,
-     where the event is actually observable
-
-Reduced scale so the lane stays bounded; the committed numbers come from
-`python eluvaitivu_decay.py`, which runs it at full scale.
+No assertion that the hourly AUROC is high: ~0.85 is the season, not the event.
 """
 
 import numpy as np
@@ -75,12 +62,9 @@ def test_uncertainty_rises_on_the_flagged_plant_months(per_plant):
 
 
 def test_most_of_the_window_clears_the_nominal_band(per_plant):
-    """At least two of the three flagged months clear the 95th percentile of nominal.
+    """At least two of three flagged months clear the nominal 95th percentile.
 
-    Deliberately not "which two". With one episode, three decay months and 117 nominal
-    plant-months, the per-month detail moves with training length (2-3 of 3 across 200-400
-    epochs) while the mean separation does not. Asserting a particular month would be
-    pinning noise.
+    Not "which two": with one episode that would be pinning noise.
     """
     flagged = per_plant["flagged_at_95th_percentile_of_nominal"]
 

@@ -1,12 +1,4 @@
-"""Does u predict error?
-
-This is the module's load-bearing claim, and it is not the same claim as calibration.
-ECE asks whether the probabilities are honest; selective prediction asks whether the
-uncertainty is *usable* -- whether abstaining on the high-u states actually buys
-accuracy on the rest. AURC is that, integrated.
-
-Reuses the session-scoped trained head from conftest.py; nothing here trains.
-"""
+"""Does u predict error? Not the same as calibration (ECE); measured as AURC."""
 
 import numpy as np
 import pytest
@@ -123,13 +115,9 @@ def test_u_ranking_rejects_the_value_axis_cleanly(evidence):
 
 
 def test_u_ranking_does_not_reject_the_sensing_axis(evidence):
-    """And this is why the trigger needs an explicit observed_fraction floor.
+    """Why the trigger needs an observed_fraction floor.
 
-    A blackout multiplies the evidence by ~0.375, which for a confident state still
-    lands in the same u range as an ordinary one -- so ranking by magnitude barely
-    moves blackout states. Measured: they are 25% of the stream and still ~22% of the
-    most-confident half. The same lesson as the 39% under-firing that motivated the
-    two-condition trigger, arriving from a different direction.
+    Magnitude alone barely moves blackout states: still ~22% of the most-confident half.
     """
     groups, _, _, combined_u = _mixed_stream(evidence)
     half = min(retained_composition(combined_u, groups),

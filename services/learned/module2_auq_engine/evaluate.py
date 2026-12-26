@@ -31,12 +31,9 @@ def fpr95(pos, neg):
 
 
 def risk_coverage(u, correct, steps=21):
-    """Selective prediction: sort by ascending u (keep most confident first); at each
-    coverage report the error rate (risk) of the kept set. Returns (coverages, risks, aurc).
+    """Selective prediction -> (coverages, risks, aurc), keeping the lowest-u first.
 
-    Low AURC => u ranks errors to the top, i.e. u predicts error. This is the claim the
-    module actually rests on: not that the probabilities are calibrated, but that the
-    uncertainty is usable as a decision to abstain.
+    Low AURC means u ranks errors to the top, so abstaining on high u is useful.
     """
     order = np.argsort(np.asarray(u))
     c = np.asarray(correct, float)[order]
@@ -99,13 +96,7 @@ def ece(probs, labels, n_bins=10):
 
 
 def uncertainty_histogram(groups, n_bins=25, lo=0.0, hi=1.0):
-    """Shared-bin histogram of u per population, emitted as data not a plot.
-
-    One set of edges for every group so the bars are directly comparable -- the figure's
-    whole point is that the populations occupy different parts of [0, 1], which a
-    per-group binning would hide. Densities as well as counts, because the groups are
-    different sizes.
-    """
+    """Histogram of u per population on one shared set of bins, so groups compare directly."""
     edges = np.linspace(lo, hi, n_bins + 1)
     out = {"bin_lo": edges[:-1].tolist(), "bin_hi": edges[1:].tolist(), "groups": {}}
     for name, values in groups.items():
@@ -121,16 +112,10 @@ def uncertainty_histogram(groups, n_bins=25, lo=0.0, hi=1.0):
 
 
 def quality_sweep(evidence_by_group, fractions, k):
-    """Mean quality-aware u' against the sensing fraction f, per population.
+    """Mean u' against the sensing fraction f, per population, on fixed evidence.
 
-    u' = K / (f·Σe + K) evaluated over a range of f on *fixed* evidence, so the curve
-    isolates the sensing axis: the feature values never change, only how much of them is
-    declared observed. A cyclone state has ~zero evidence, so its curve is flat at 1 at
-    every f -- which is the figure's point. The two axes are independent, and the sensing
-    axis can only move a state the model has evidence about.
-
-    `evidence_by_group` maps a name to that group's summed evidence per state (Σe), so
-    this stays NumPy and needs no model.
+    `evidence_by_group` maps a name to summed evidence per state. Only the sensing axis moves,
+    so a state with no evidence stays at 1.
     """
     rows = []
     for f in fractions:

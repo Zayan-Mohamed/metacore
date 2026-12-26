@@ -1,10 +1,4 @@
-"""Module 2 develops against the real M1 -> M2 contract, not a bare array.
-
-Two kinds of test. The contract tests pin the shape of what M1 will hand us and
-run in milliseconds. The end-to-end test trains the evidential head through
-`StateRepresentation` and asserts the thing the module exists to do: epistemic
-uncertainty rises on out-of-distribution states.
-"""
+"""M2 is built against the real M1 -> M2 contract, not a bare array."""
 
 import dataclasses
 

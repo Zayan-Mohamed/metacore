@@ -1,12 +1,7 @@
-"""End-to-end Module 2 prototype (the Week-7 demo), on synthetic data only.
-Trains EDL -> shows u low on normal / high on cyclone -> shows u also rising as
-M1's data quality falls -> reports OOD metrics -> calibrates the two-condition
-competence-drop trigger -> emits sample M2->M3 messages.
+"""Module 2 demo on synthetic data.
 
-Competence is lost in two independent ways, and the gate fires on either:
-  * value    -- the state is far from anything seen in training (cyclone)
-  * sensing  -- a modality is missing, so we cannot see the state (comms blackout)
-The trigger tests them separately and reports which one fired.
+Trains the head, shows u rising on cyclone states and on poor data quality, reports OOD
+metrics, calibrates the two-condition trigger and writes sample M2->M3 messages.
 """
 
 import json
@@ -181,10 +176,7 @@ for g in ("normal", "cyclone", "blackout"):
     print(f"     trigger fires on {g:<9}: {fired_mixed[groups == g].mean():.3f}")
 
 # --- how the alternatives do on the same data ---
-# benchmark.compare trains the four methods; this reuses the demo's own normalised
-# arrays so the table describes exactly the data printed above. Latency is skipped here
-# -- that column is throughput, and bench_latency.py is the honest batch-1 number.
-# benchmark.py remains the full-scale run that writes comparison_table.json.
+# Latency is skipped here; bench_latency.py measures it properly.
 print()
 print("Same data, four uncertainty mechanisms (EDL vs the standard baselines):")
 print(format_table(compare(Xtr_, ytr, Xte_, yte, Xood_, tr["epochs"],

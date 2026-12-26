@@ -1,38 +1,11 @@
-"""Real Eluvaitivu states, built from M1's committed calibration artifacts.
+"""Real Eluvaitivu states built from M1's committed data files (hourly demand, NASA POWER
+weather, scenario labels).
 
-This is the item-3 input: no synthetic draws, only what M1 published. Three sources,
-all in git after the M1 merge:
+Of the 28 features, 15 are real or derived, 8 are site constants and 5 (electrical) are
+missing because there is no SCADA.
 
-    data/processed/island_load_hourly.csv     hourly island demand (QUALITY_INTERPOLATED)
-    data/raw/nasa_power/Eluvaitivu_hourly.csv hourly meteorology (MERRA-2 / CERES)
-    data/processed/scenario_library.json      the ID/OOD labels, and their provenance
-
-WHAT IS REAL HERE, AND WHAT IS NOT. The contract's 28 features are not all available
-offline, and pretending otherwise would be the exact failure this module exists to
-catch. Of the 28:
-
-  15  real or derived from real   the four meteorology channels, the four resource
-                                  channels (ghi, clear-sky index, wind at 10 m and
-                                  50 m), pv_available from ghi, load and its ramp,
-                                  and the four temporal encodings from the timestamp
-   8  static site constants       the topology block. One aggregate node, so the
-                                  asset one-hot is is_bus and the rest are zero
-   5  absent, zero-filled         the electrical block. There is no SCADA and no
-                                  historian (ADR 0004), which is exactly why the pin
-                                  marks these QUALITY_MISSING -- so the mask already
-                                  says this and no extra bookkeeping is needed
-
-THE LABEL CANNOT BE READ OFF THESE FEATURES. That is M1's central finding, not a gap
-here: `island_load_hourly.csv` sums the Eluvaitivu diesel set and hybrid plant into one
-demand, and across the decay window the plant falls 73.4% while island demand falls
-10.3% -- a 7.1x attenuation. The degradation is a per-plant property and this vector is
-per-island. Any separation found here is therefore separation of *hourly load and
-weather*, and `eluvaitivu_decay.py` runs a same-season control to say how much of it is
-the season rather than the event.
-
-The monthly label is broadcast to hourly: every hour of a flagged month inherits the
-flag. The within-month transition is not resolved -- 2025-10 sits at 0.70 of baseline
-and the collapse continues through it -- and nothing in the record resolves it.
+The degradation cannot be seen in these features: summing both plants hides it 7.1x. See
+eluvaitivu_decay.py. The monthly label applies to every hour of its month.
 """
 
 import csv
@@ -136,13 +109,9 @@ def months_in(start_month, end_month):
 
 
 class SiteScaler:
-    """Per-unit and z-score statistics for the site, over the whole record.
+    """Site scaling statistics over the whole record.
 
-    Fitted on all 17,544 hours rather than on a split. These are site properties -- the
-    island's peak demand, the cell's maximum wind -- exactly what the pin's units say
-    ("p.u. of island peak", "p.u. of site max"), and they carry no label. The EDL's own
-    Normalizer is still fitted on the training window only; that is the one that would
-    leak if it were not.
+    They carry no label. The EDL Normalizer is still fitted on training data only.
     """
 
     def __init__(self, load, weather):
@@ -239,23 +208,15 @@ TIDY_CSV = REPO_ROOT / "data" / "processed" / "ceb_generation_tidy.csv"
 DECAY_PLANT = "Eluvaitivu-Hybrid"
 DECAY_MONTHS = ("2025-10", "2025-11", "2025-12")
 
-# The per-plant monthly operating signature. Deliberately NOT the detection rule's
-# quantity alone: `energy_rel` is the plant-relative output the rule thresholds, and the
-# rest describe how the plant burned fuel to produce it. `eluvaitivu_decay.py` reruns the
-# whole experiment with `energy_rel` removed, to separate "recovers the rule's window"
-# from "reads the rule's own input back".
+# Per-plant monthly features. eluvaitivu_decay.py also runs without `energy_rel`, the
+# rule's own input.
 PLANT_FEATURES = ("energy_rel", "diesel_rel", "sfc_l_per_kwh",
                   "fuel_cost_rs_per_kwh", "month_sin", "month_cos")
 PLANT_FEATURES_NO_ENERGY = tuple(f for f in PLANT_FEATURES if f != "energy_rel")
 
 
 def read_plant_months():
-    """[{plant, month, units_kwh, diesel_l, sfc, fuel_cost_per_kwh}] from the ledger.
-
-    These rows are QUALITY_OBSERVED -- meter readings, not downscaled estimates. Almost
-    nothing else Module 1 publishes can say that, and it is the reason the degradation is
-    visible here and nowhere else.
-    """
+    """Plant-month rows from the ledger. These are real meter readings (QUALITY_OBSERVED)."""
     month_num = {name: i + 1 for i, name in enumerate(
         ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"))}
@@ -275,12 +236,7 @@ def read_plant_months():
 
 
 def plant_month_matrix(rows, baselines, columns=PLANT_FEATURES):
-    """Plant-months -> (n, len(columns)) feature matrix.
-
-    `energy_rel` and `diesel_rel` are per-unit of the plant's own baseline, so five plants
-    of very different sizes land on a comparable scale. Baselines are computed from the
-    NOMINAL months only (see `plant_baselines`), never from the window under test.
-    """
+    """Plant-months -> (n, len(columns)) matrix, relative to each plant's nominal baseline."""
     out = np.zeros((len(rows), len(columns)), np.float32)
     for i, row in enumerate(rows):
         base = baselines[row["plant"]]
@@ -298,11 +254,7 @@ def plant_month_matrix(rows, baselines, columns=PLANT_FEATURES):
 
 
 def plant_baselines(rows):
-    """Median energy and diesel per plant, over the nominal months handed in.
-
-    Median rather than mean, and over nominal months only: a baseline that included the
-    collapse would shrink the very anomaly it is used to measure.
-    """
+    """Median energy and diesel per plant, from nominal months only."""
     per_plant = {}
     for row in rows:
         per_plant.setdefault(row["plant"], {"units_kwh": [], "diesel_l": []})

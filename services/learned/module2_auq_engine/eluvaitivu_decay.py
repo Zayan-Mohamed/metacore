@@ -2,33 +2,11 @@
 
     python eluvaitivu_decay.py      # writes results/eluvaitivu_decay.json
 
-Two experiments on the same real episode, at two resolutions, because the answer is
-different at each and the difference is the finding:
+A  island-aggregate hourly: NOT detectable. The naive ~0.85 AUROC falls to chance under a
+   same-season control, because summing both plants hides the event 7.1x.
+B  per-plant monthly: recovered without labels; uncertainty rises on the flagged months.
 
-  A  island-aggregate hourly   the degradation is NOT detectable. A naive comparison
-                               against the nominal window scores ~0.85 AUROC, and a
-                               same-season control collapses it to chance. The 0.85 is
-                               October, not the collapse.
-
-  B  per-plant monthly         the degradation IS recovered, unsupervised. Uncertainty
-                               rises on all three flagged months without the label ever
-                               entering training.
-
-Together: **M2's uncertainty recovers the real Eluvaitivu degradation at the per-plant
-monthly resolution where it is observable, and does not detect it in island-aggregate
-hourly telemetry** -- empirical support for the project's per-asset-over-aggregate
-premise, measured rather than argued.
-
-Why A fails is not a defect in A. `island_load_hourly.csv` sums the Eluvaitivu diesel set
-and hybrid plant into one island demand -- correct for dispatch and power flow, and it
-removes the event. M1's `module1/data/scenarios.py` says so directly: across the window
-the plant falls 73.4% while island demand falls 10.3%, a 7.1x attenuation. The raw
-monthly island totals show it plainly: 2025 Q4 demand is *higher* than 2024 Q4 while the
-plant behind it stopped.
-
-n = 1. This is ONE degradation episode. Hour-level and month-level AUROCs have many
-points, but the number of independent events is one, so this is a case study and not a
-distribution over failure modes. Both statements belong in anything published from it.
+n = 1 degradation episode, so this is a case study. Say both things when publishing.
 """
 
 import json
@@ -77,12 +55,9 @@ def _u(model, x):
 
 
 def _operating_class(x, columns, weights):
-    """A 3-class operating label from the training window's own quantiles.
+    """A constructed 3-class label from training-row quantiles only.
 
-    The safety class does not exist in the record, so the EDL's classification task is
-    constructed. That is fine and is not what is being measured: the OOD signal is the
-    Dirichlet evidence, and the label only gives the head something to be evidential
-    about. Quantiles come from the training rows, so no test row informs it.
+    It only gives the head something to be evidential about; it is not what is measured.
     """
     idx = {name: i for i, name in enumerate(columns)}
     risk = sum(w*x[:, idx[name]] for name, w in weights.items() if name in idx)
@@ -154,11 +129,7 @@ def experiment_a(epochs=200, quick=False, with_full_cycle=True):
 
 
 def _full_cycle(states, nominal_entry, weights, quick, epochs):
-    """Train on a whole seasonal cycle (2024) and walk u through 2025 month by month.
-
-    The fairest form of A: a model that has seen every season cannot mistake October for
-    novelty, so anything left is the event. Nothing is left.
-    """
+    """Train on all of 2024 so season cannot look like novelty, then walk u through 2025."""
     train = states([f"2024-{m:02d}" for m in range(1, 13)], nominal_entry)
     xtr = stack_features(train)
     nz = Normalizer().fit(xtr)
@@ -188,13 +159,10 @@ def _full_cycle(states, nominal_entry, weights, quick, epochs):
 # ---------------------------------------------------- B: per-plant monthly
 
 def experiment_b(epochs=400, columns=rd.PLANT_FEATURES, seed=SEED):
-    """The positive result: unsupervised recovery of the flagged window.
+    """Unsupervised recovery of the flagged window.
 
-    RECOVERS, not discovers. M1 derived the window by a stated threshold rule over these
-    same monthly numbers, so an unsupervised method agreeing with it is evidence that the
-    signal is real and strong -- not an independent discovery. The variant with
-    `energy_rel` removed is the check on how much of that agreement is the method reading
-    the rule's own input back.
+    Recovers, not discovers: M1 defined the window by a threshold rule on these same numbers.
+    The variant without `energy_rel` checks how much is just reading that rule back.
     """
     rows = rd.read_plant_months()
     nominal, decay = rd.split_plant_months(rows)

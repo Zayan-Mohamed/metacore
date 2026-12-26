@@ -1,10 +1,6 @@
 """Full-scale comparison of the four methods -> comparison_table.json.
 
-A script, not a test: it trains four models at full scale and is meant to be run by hand
-when the numbers need refreshing. The test lane asserts the *ordering* at small scale
-instead, so CI never pays for this.
-
-    python benchmark.py
+Run by hand (`python benchmark.py`). Tests check only the ordering, at small scale.
 """
 
 import json
@@ -35,13 +31,7 @@ OUT = Path(__file__).with_name("comparison_table.json")
 def compare(xtr, ytr, xte, yte, xood, epochs, seed=0, ood_reg=0.1, time_it=True):
     """Train the four methods on one dataset and return the comparison rows.
 
-    Split out of `main` so run_demo.py can print the same table against its own already
-    normalised data without reimplementing any of it -- one definition of what "the
-    comparison" means, two callers at different scales.
-
-    `time_it=False` skips the latency column, which is the expensive part of a small run
-    and is throughput rather than latency anyway; bench_latency.py is the honest batch-1
-    number.
+    Shared with run_demo.py. `time_it=False` skips the slow latency column.
     """
     softmax_m = train_softmax(xtr, ytr, epochs, seed=seed)
     mc_m = train_softmax(xtr, ytr, epochs, dropout=DROPOUT_P, seed=seed)

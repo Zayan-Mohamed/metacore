@@ -1,28 +1,7 @@
 """Dataclass mirror of the M1 -> M2 runtime contract.
 
-Mirrors `metacore.module1.v1.StateRepresentation` and the `metacore.common.v1`
-messages it carries (`Envelope`, `SchemaVersion`, `ScenarioRef`, `QualityMask`,
-`Quality`), so Module 2 is built against the real contract shape before M1's
-producer exists. Swap `synthetic_data.sample_states_*` for M1's real producer
-later and nothing downstream of `edl_matrix` / `stack_features` changes.
-
-Field names, order and nesting follow `packages/contracts/proto/module1.proto`
-and `packages/contracts/proto/common.proto` exactly. Two notes on the mapping:
-
-* `StateRepresentation` carries no top-level `schema_version` or `timestamp`.
-  Both live on `Envelope` -- as `SchemaVersion{major, minor}` (a message, not a
-  string) and `emitted_at` (a `google.protobuf.Timestamp`, represented here as
-  POSIX seconds).
-* The proto flattens `node_embedding` and `node_features` into `repeated float`
-  in row-major order. They are kept 2-D here because that is the shape the EDL
-  head consumes; `node_count` and `embedding_dim` are the row/column counts a
-  real decoder would reshape by, and `__post_init__` enforces the agreement.
-
-`SchemaVersion` and the pinned version itself come from
-`metacore_contracts.state_schema`, so this mirror cannot drift from the contract
-without a test failing. The generated `module1_pb2` is importable now that M1
-fixed the stub imports; `tests/test_state_contract.py` uses it to assert that
-these dataclasses still match the real message field for field.
+Follows module1.proto and common.proto field for field (tests check this). Differences:
+timestamps and schema version live on Envelope, and embeddings are kept 2-D.
 """
 
 from __future__ import annotations
@@ -51,12 +30,7 @@ QUALITY_VALUES = frozenset({
 
 @dataclass
 class ScenarioRef:
-    """common.proto: message ScenarioRef.
-
-    `out_of_distribution` is the proto's own words: "label used for M2's OOD
-    evaluation". It is the contract-carried OOD label, and the only field this
-    module should read when deciding whether an episode counts as OOD.
-    """
+    """common.proto ScenarioRef. `out_of_distribution` is the only OOD label M2 reads."""
 
     scenario_id: str
     library_version: str
@@ -65,12 +39,7 @@ class ScenarioRef:
 
 @dataclass
 class Envelope:
-    """common.proto: message Envelope.
-
-    `emitted_at` stands in for `google.protobuf.Timestamp` as POSIX seconds.
-    `scenario` is set during replay and empty in live operation -- per ADR 0004
-    there is no live mode, so in practice it is always set.
-    """
+    """common.proto Envelope; `emitted_at` is POSIX seconds."""
 
     schema_version: SchemaVersion = SCHEMA_VERSION
     emitted_at: float = 0.0
@@ -81,13 +50,7 @@ class Envelope:
 
 @dataclass
 class QualityMask:
-    """common.proto: message QualityMask.
-
-    `per_feature` is one `Quality` per entry of `feature_names`, in the same
-    order. `observed_fraction` is documented as a convenience -- the share of
-    features that are QUALITY_OBSERVED -- so it must never be set independently
-    of `per_feature`. Build with `from_per_feature` rather than by hand.
-    """
+    """common.proto QualityMask. Build with `from_per_feature` so the fraction matches."""
 
     per_feature: list[str]
     observed_fraction: float
@@ -103,12 +66,9 @@ class QualityMask:
 
 @dataclass
 class StateRepresentation:
-    """module1.proto: message StateRepresentation. Field order matches the proto.
+    """module1.proto StateRepresentation.
 
-    `degraded` means "one or more modalities are absent (e.g. comms blackout)"
-    -- it is a sensing-availability flag, NOT an OOD flag. An extreme-but-fully-
-    observed state is `degraded=False` with `scenario.out_of_distribution=True`.
-    Conflating the two would leak the evaluation label into the state.
+    `degraded` means a sensor modality is missing. It is NOT an out-of-distribution flag.
     """
 
     envelope: Envelope
@@ -154,12 +114,7 @@ class StateRepresentation:
         return bool(self.envelope.scenario and self.envelope.scenario.out_of_distribution)
 
     def edl_matrix(self, source: str = "features") -> np.ndarray:
-        """The (node_count, d) matrix the evidential head consumes.
-
-        `features` is the engineered vector -- the proto keeps it alongside the
-        embedding precisely so downstream ablations can use either. `embedding`
-        is only meaningful once a real M1 producer is wired in; the mock fills
-        it with noise, so training on it measures nothing.
+        """The (node_count, d) matrix for the head. The mock embedding is noise; use features.
         """
         if source == "features":
             return self.node_features

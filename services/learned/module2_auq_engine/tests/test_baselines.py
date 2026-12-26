@@ -1,18 +1,7 @@
 """Baselines and the OOD-regularisation ablation.
 
-Two claims, and neither is about a specific number:
-
-  1. The standard magnitude baselines fail on far-OOD tabular data -- not "do worse",
-     but invert: they are *more* confident on cyclone states than on normal ones.
-  2. The OOD-aware evidence regulariser is what fixes it. Plain EDL fails the same way,
-     so the contribution is the regulariser and not the Dirichlet head.
-
-Deliberately self-contained and small (800 samples, 40 epochs, four models, ~6s). It does
-NOT use the session-scoped fixture, because the point is to train four things the same way
-and compare them. Full-scale numbers come from `python benchmark.py`, which is a script.
-
-Assertions are orderings and inequalities only. The numbers move with the seed and the
-draw; the ranking is the claim.
+The baselines are more confident on cyclone states than on normal ones, and the evidence
+regulariser is what fixes this. Asserts orderings only; numbers move with the seed.
 """
 
 import numpy as np

@@ -1,9 +1,4 @@
-"""The retrain on M1's real distribution: the loss weighting, the card, and the fix.
-
-The headline claim this file pins is narrow and checkable: a head whose normalisation
-card was fitted on M1's real states does not saturate on a real state, and the synthetic
-one does. Everything else here guards a way that could silently stop being true.
-"""
+"""The retrain on real data: loss weighting, normalisation card, and no saturation."""
 
 import m1_real
 import numpy as np
@@ -89,10 +84,7 @@ def test_the_card_keeps_a_constant_column_at_zero():
 
 
 def test_a_real_row_through_the_synthetic_card_is_far_out_of_distribution():
-    """The root cause, as a number. voltage_pu is ~1.0 in the synthetic draws and 0.0 on
-    every real offline row, so the synthetic card puts a real row tens of sigma out --
-    well past the 4-sigma proxy the evidence regulariser is trained against. u = 1.0 was
-    the correct answer to that row, which is why the card and not the head was the fix."""
+    """The synthetic card puts a real row tens of sigma out (voltage_pu 0.0, not ~1.0)."""
     from baselines import OOD_PROXY_SIGMA
     from state_contract import stack_features
     from synthetic_data import Normalizer, sample_states_id
@@ -130,14 +122,8 @@ def _u(model, ckpt, x):
 
 @pytest.mark.parametrize("split", ["train", "val", "test"])
 def test_the_real_head_does_not_saturate_on_real_states(real_head, split):
-    """The claim the retrain exists to make.
-
-    "Does not saturate" is a statement about the bulk, not about every row. The head keeps
-    a genuine high-uncertainty tail -- roughly 6-10% of rows sit above u = 0.99 -- and that
-    tail is present in the TRAINING split too, so it is the head declining to commit on
-    hard states rather than an artifact of the test period's shift. The median is the
-    honest summary, and against the synthetic head's uniform 1.0000 the contrast is
-    unambiguous either way.
+    """"Does not saturate" is about the bulk: 6-10% of rows stay above u = 0.99, in training
+    too. The median is the honest summary.
     """
     model, ckpt = real_head
     states = m1_real.load().where(split)

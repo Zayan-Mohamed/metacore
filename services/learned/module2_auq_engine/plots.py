@@ -1,20 +1,9 @@
-"""Render the evaluation tables as figures. Requires the `viz` extra.
+"""Render the evaluation tables as figures (needs the `viz` extra).
 
-    uv sync --package metacore-module2 --extra viz     # or: pip install 'matplotlib>=3.7'
     python run_demo.py        # writes eval_tables.json
     python plots.py           # writes figures/*.png
 
-Deliberately the only file in the module that imports matplotlib, and deliberately
-NOT imported by any test: the metrics are computed and asserted in evaluate.py from
-plain NumPy, and this only draws what they produced. CI therefore never installs a
-plotting stack.
-
-Four figures, one per claim the module makes:
-
-  uncertainty_histogram  the populations occupy different parts of [0, 1]   (OOD)
-  reliability            the probabilities are honest                       (calibration)
-  risk_coverage          u ranks errors, so abstention works                (selective)
-  u_prime_vs_f           the sensing axis moves u' independently            (two axes)
+The only file that imports matplotlib; no test imports it.
 """
 
 import json
@@ -33,12 +22,7 @@ COLOURS = {"normal": "#1f77b4", "cyclone": "#d62728", "blackout": "#ff7f0e"}
 
 
 def uncertainty_histogram(hist, out_path):
-    """Where each population sits on the u axis.
-
-    The OOD claim in one picture: if the normal and cyclone masses overlap, no threshold
-    separates them and AUROC cannot be high. Densities rather than counts because the
-    groups are different sizes.
-    """
+    """Where each population sits on the u axis (densities, as group sizes differ)."""
     fig, ax = plt.subplots(figsize=(6.0, 4.0))
     lo, hi = hist["bin_lo"], hist["bin_hi"]
     centres = [(a + b)/2 for a, b in zip(lo, hi, strict=True)]
@@ -61,14 +45,7 @@ def uncertainty_histogram(hist, out_path):
 
 
 def quality_curve(sweep, out_path, floor=None, nominal=None):
-    """u' against the sensing fraction f, on fixed evidence.
-
-    The feature values never change along this axis -- only how much of them is declared
-    observed -- so the curves isolate the sensing axis from the value axis. The cyclone
-    curve is flat at 1: with no evidence to discount, f has nothing to act on. That is
-    why a single threshold on u' cannot stand in for the two-condition trigger, and why
-    the floor is drawn here rather than argued about.
-    """
+    """u' against f on fixed evidence: the sensing axis alone."""
     fig, ax = plt.subplots(figsize=(5.5, 4.0))
     fractions = [r["observed_fraction"] for r in sweep]
     names = [k for k in sweep[0] if k != "observed_fraction"]

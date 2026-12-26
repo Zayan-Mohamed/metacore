@@ -1,9 +1,5 @@
-"""The competence-drop trigger fires on either axis, and says which one.
-
-A single scalar threshold under-fires on sensing loss: it has to sit above the
-in-distribution u at M1's nominal quality, and a blackout only pushes the combined u
-part of the way there. Testing the two conditions separately catches both reliably,
-which is what these tests pin.
+"""The trigger fires on either axis and says which. One threshold under-fires on sensing
+loss.
 """
 
 import numpy as np
@@ -159,3 +155,18 @@ def test_value_threshold_does_not_move_with_data_quality(evidence):
     b = CompetenceDropTrigger.calibrate(_value_u(evidence, degraded), FALSE_ALARM_RATE)
 
     assert a.vthr == pytest.approx(b.vthr)
+
+
+def test_external_alert_fires_at_once_on_an_ordinary_state():
+    """FR-6: an outside warning fires on the first step, although u is ordinary."""
+    trig = CompetenceDropTrigger(value_threshold=0.5, of_floor=OF_FLOOR, hysteresis=2)
+
+    assert trig.update(0.1, 0.9, external_alert=True) == (True, REASON_VALUE)
+    assert trig.update(0.1, 0.9)[0] is True      # one quiet step is not enough to clear
+    assert trig.update(0.1, 0.9) == (False, REASON_NONE)
+
+
+def test_external_alert_with_lost_sensing_reports_both():
+    trig = CompetenceDropTrigger(value_threshold=0.5, of_floor=OF_FLOOR, hysteresis=2)
+
+    assert trig.update(0.1, OF_FLOOR / 2, external_alert=True) == (True, REASON_BOTH)

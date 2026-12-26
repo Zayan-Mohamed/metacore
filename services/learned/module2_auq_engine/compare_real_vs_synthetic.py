@@ -1,25 +1,11 @@
-"""Score one live M1 /forecast payload through both heads, and print them side by side.
+"""Score one live M1 /forecast payload through both heads, side by side.
 
     python compare_real_vs_synthetic.py
     python compare_real_vs_synthetic.py --timestamp 2025-11-28T08:00
 
-This is the acceptance check for the retrain. It takes a real payload from M1's trained
-ST-GNN -- the same object the gateway returns from /api/module1/forecast -- and runs
-`infer.OnnxAUQ.score()` over every node with each artifact in turn:
-
-  edl.onnx       the synthetic demo head. Its normalisation card was fitted on draws
-                 where voltage_pu ~ 1.0 +/- 0.021, so a real row's 0.0 on that column is
-                 z = -48 sigma and the head correctly reports u = 1.0 on everything.
-  edl_real.onnx  the head train_real.py fitted on M1's real state distribution, with the
-                 card refitted there. This is the root fix.
-
-Both artifacts are git-ignored and rebuilt from seed:
-
-    python export_onnx.py              # edl.onnx      (synthetic)
-    python train_real.py               # the real head
-    python export_onnx.py --real       # edl_real.onnx
-
-Nothing here changes the synthetic path. edl.onnx is read, never written.
+Acceptance check for the retrain. The synthetic head (edl.onnx) reports u = 1.0 on real
+rows because its card never saw real data; edl_real.onnx is fitted on real states.
+Build them with export_onnx.py, train_real.py, then export_onnx.py --real.
 """
 
 from __future__ import annotations
