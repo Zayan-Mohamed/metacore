@@ -53,7 +53,7 @@ def _summary(xs: list[float]) -> dict:
 def profile(cfg: dict, steps: int, live_url: str | None) -> dict:
     torch.set_num_threads(1)  # a deployed gate is one small model on one core
     env = CycloneGatingEnv(cfg, rng=np.random.default_rng(0))
-    model = RecurrentGate(hidden=int(cfg["policy"]["hidden"]), arch="gru").eval()
+    model = RecurrentGate(hidden=int(cfg["policy"]["hidden"]), arch="gru", feedback=False).eval()
     surrogate = SurrogateTwin(env._tier_weights)
     live = LiveM4Twin(live_url, tier_weights=cfg.get("tier_weights")) if live_url else None
 
@@ -62,7 +62,7 @@ def profile(cfg: dict, steps: int, live_url: str | None) -> dict:
     }
     if live:
         samples["m4_live_verify"] = []
-    s2_by_case: dict[str, list[float]] = {"intact": [], "feeder_out": [], "grid_lost": []}
+    s2_by_case: dict[str, list[float]] = {"intact": [], "feeder_out": [], "lead_lost": []}
 
     h = model.initial_state(1)
     seed, n = 1_000, 0
@@ -72,10 +72,7 @@ def profile(cfg: dict, steps: int, live_url: str | None) -> dict:
         h = model.initial_state(1)
         done = False
         while not done and n < steps:
-            ep, t = env._episode, env._t
-            ctx = ep.context(t)
-            reason = str(env._m2[t].get("trigger_reason", "none"))
-            known_tripped, pv_k, dz_k, gl_k = ep.known(t)
+            ep, t, sit = env._episode, env._t, env._sit
 
             x = build_inputs(
                 torch.as_tensor(obs, dtype=torch.float32).view(1, 1, -1),
@@ -88,25 +85,21 @@ def profile(cfg: dict, steps: int, live_url: str | None) -> dict:
             samples["gate"].append(dt)
             action = int(torch.argmax(logits[0, 0]).item())
 
-            _, dt = _ms(reactive_plan, ctx, reason)
+            _, dt = _ms(reactive_plan, sit)
             samples["s1_plan"].append(dt)
-            plan2, dt = _ms(
-                deliberative_plan,
-                known_tripped,
-                ctx,
-                grid_lost=gl_k,
-                pv_factor=pv_k,
-                diesel_factor=dz_k,
-                tier_weights=env._tier_weights,
-            )
+            plan2, dt = _ms(deliberative_plan, sit)
             samples["s2_plan"].append(dt)
-            case = "grid_lost" if gl_k else ("feeder_out" if known_tripped else "intact")
+            case = (
+                "lead_lost"
+                if ep.truth_grid_lost(t)
+                else ("feeder_out" if ep.tripped[t] else "intact")
+            )
             s2_by_case[case].append(dt)
 
             dist = ep.disturbance(t)
             _, dt = _ms(surrogate.evaluate, plan2, dist)
             samples["twin_surrogate"].append(dt)
-            if live and not dist.grid_lost:
+            if live and not dist.lead_lost:
                 _, dt = _ms(live.evaluate, plan2, dist)
                 samples["m4_live_verify"].append(dt)
 

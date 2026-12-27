@@ -4,8 +4,8 @@ Why: from random weights the gate sees a noisy reward and in some seeds slides i
 habit (always System 2, or never System 2) that PPO then cannot escape. Starting it from a
 reasonable rule removes that failure.
 
-How: run a simple rule (default: `breaker_rule` — escalate when an outage is visible and the
-storm is at least 'elevated') on random storms, record what the gate would have seen and what
+How: run a simple rule (default: `weather_rule` — escalate when wind reaches 40 km/h now or within
+six hours) on random storms, record what the gate would have seen and what
 the rule chose, then train the gate's action head to copy the rule (supervised learning).
 Soft labels (`smoothing`) stop the copy from becoming over-confident, which keeps the gate
 exploring when PPO takes over. The critic is untouched here — PPO's critic warm-up handles it.
@@ -30,7 +30,7 @@ from module3.train.evaluate import _baseline_action
 
 @dataclass
 class WarmStartConfig:
-    teacher: str = "breaker_rule"
+    teacher: str = "weather_rule"
     tasks: int = 64  # storms to imitate
     epochs: int = 30
     lr: float = 1e-3
@@ -51,7 +51,7 @@ def collect_teacher_data(
     for _ in range(cfg.tasks):
         params = sample_params(rng, env._scenario_cfg)
         obs, _ = env.reset(seed=int(rng.integers(0, 2**31 - 1)), options={"cyclone": params})
-        prev_a, prev_r, truth = 0, 0.0, 0
+        prev_a, prev_r = 0, 0.0
         tx, ta = [], []
         done = False
         while not done:
@@ -61,12 +61,11 @@ def collect_teacher_data(
                 torch.tensor([[prev_r]], dtype=torch.float32),
                 torch.tensor([[0.0]]),
             )
-            a = _baseline_action(cfg.teacher, obs, truth, cfg.thr_u)
-            obs, r, _, done, info = env.step(a)
+            a = _baseline_action(cfg.teacher, obs, env, cfg.thr_u)
+            obs, r, _, done, _ = env.step(a)
             tx.append(x[0, 0])
             ta.append(a)
             prev_a, prev_r = a, float(r)
-            truth = info["n_tripped_truth"] + int(info["grid_lost_truth"])
         xs.append(torch.stack(tx))
         acts.append(torch.tensor(ta))
     return torch.stack(xs), torch.stack(acts)

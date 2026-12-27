@@ -1,98 +1,104 @@
-"""Static description of the Delft 3-island grid, as M3 sees it.
+"""The four islands as M3 sees them, read from the `northern-islands-v1` pin.
 
-This file is a *copy of facts* from `deterministic-core/.../models/delft_3island.dss`.
-M3 may not import OpenDSS or anything from `deterministic-core` (ADR 0003: the firewall
-owns the OpenDSS bindings), so the numbers are restated here and
-`tests/test_twin_topology.py` parses the `.dss` text and fails if they ever drift apart.
+The pin (`packages/contracts/.../module1_topology_v1.json`) is the same file M1's snapshots and
+M4's circuit are generated from, so names cannot drift. `tests/test_twin_topology.py` also checks
+these against the `.dss` text M4 solves. M3 does not import OpenDSS (ADR 0003).
 
-What lives here:
-  * which buses exist and how much load / generation sits on each,
-  * which lines connect them (and which are overhead feeders that a cyclone can trip),
-  * the priority tier of every node (tier 1 = most critical, shed last).
+What is an assumption rather than a fact from the pin:
+  * **F1 is the critical feeder group** on every island (the pin says "assumed, interview"), so
+    F1 is priority tier 1 and F2 tier 3. There is no tier 2 on this grid.
+  * **Every LV line can be damaged by wind and rain.** The pin does not say which are overhead.
 
-Nothing in this file is learned and nothing here simulates anything.
+Each island is radial (power station -> F1, F2) and no line joins two islands, so a tripped feeder
+cannot be re-fed and no breaker command can move power between islands.
 """
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
+from pathlib import Path
 
-SOURCE_BUS = "SourceBus"  # the stiff slack source; everything must connect back to it
+PIN_PATH = (
+    Path(__file__).resolve().parents[6]
+    / "packages/contracts/python/metacore_contracts/schema/module1_topology_v1.json"
+)
+_PIN = json.loads(PIN_PATH.read_text(encoding="utf-8"))
 
-# Real buses in the twin. NOTE: N7 and N10 do NOT exist (the .dss skips them), so any
-# action naming them is rejected by M4 as MALFORMED_ACTION. The older flat code in
-# `synthetic_context.NODE_POOL` still lists N1..N12; the pipeline uses this list instead.
-NODES: tuple[str, ...] = ("N1", "N2", "N3", "N4", "N5", "N6", "N8", "N9", "N11", "N12")
+POWER_FACTOR = float(_PIN["assumptions"]["power_factor"])
 
-# Active load per node, kW (from the `New Load.*` lines).
-LOAD_KW: dict[str, float] = {
-    "N1": 150.0,
-    "N2": 120.0,
-    "N3": 100.0,
-    "N4": 100.0,
-    "N5": 80.0,
-    "N6": 60.0,
-    "N8": 120.0,
-    "N9": 100.0,
-    "N11": 80.0,
-    "N12": 90.0,
+# Island order is Module 1's graph order, so per-node arrays line up with M1 and M2 messages.
+ISLANDS: tuple[str, ...] = ("Eluvaitivu", "Analaitivu", "Nainativu", "Delft-Neduntivu")
+
+ISLAND_OF: dict[str, str] = {b["node_id"]: b["island"] for b in _PIN["buses"]}
+STATION: dict[str, str] = {
+    b["island"]: b["node_id"] for b in _PIN["buses"] if b["role"] == "power_station"
 }
 
-# Generators: node -> (name, kind, rated kW).
-GENERATORS: dict[str, tuple[str, str, float]] = {
-    "N1": ("Gen_Diesel_1", "diesel", 500.0),
-    "N2": ("Gen_PV_1", "pv", 200.0),
-    "N4": ("Gen_Diesel_2", "diesel", 300.0),
-    "N5": ("Gen_PV_2", "pv", 150.0),
-    "N8": ("Gen_Diesel_3", "diesel", 400.0),
-    "N9": ("Gen_BESS_3", "bess", 200.0),
+# The controllable load buses: the feeder groups.
+NODES: tuple[str, ...] = tuple(b["node_id"] for b in _PIN["buses"] if b["role"] == "feeder_group")
+FEEDERS: dict[str, tuple[str, ...]] = {
+    isl: tuple(n for n in NODES if ISLAND_OF[n] == isl) for isl in ISLANDS
 }
+LOAD_KW: dict[str, float] = {ld["bus"]: float(ld["base_kw"]) for ld in _PIN["loads"]}
+LOAD_NAMES: dict[str, str] = {ld["element"]: ld["bus"] for ld in _PIN["loads"]}
+PRIORITY_TIER: dict[str, int] = {n: (1 if n.endswith("_F1") else 3) for n in NODES}
 
-# Priority tier per node, same map the contract's `priority_tier` field carries
-# (see `priority.py`): N1-N3 critical (1), N4-N6 important (2), the rest sheddable (3).
-PRIORITY_TIER: dict[str, int] = {
-    n: (1 if int(n[1:]) <= 3 else 2 if int(n[1:]) <= 6 else 3) for n in NODES
+
+@dataclass(frozen=True)
+class Unit:
+    """One generating unit. The grid-forming lead genset is M4's stiff source."""
+
+    name: str
+    bus: str
+    island: str
+    kind: str  # "DIESEL" | "PV" | "BESS" | "WIND"
+    kva: float
+    grid_forming: bool
+
+
+UNITS: dict[str, Unit] = {
+    a["element"]: Unit(
+        a["element"],
+        a["bus"],
+        a["island"],
+        a["asset_type"],
+        float(a["rating_kva"]),
+        bool(a["grid_forming"]),
+    )
+    for a in _PIN["assets"]
 }
+# Units the pin marks as out of service whatever the hour (the wind turbines).
+PIN_OUT: frozenset[str] = frozenset(a["element"] for a in _PIN["assets"] if not a["in_service"])
 
 
 @dataclass(frozen=True)
 class Line:
-    name: str  # exactly the OpenDSS line name (without the "Line." prefix)
+    name: str
     bus1: str
     bus2: str
-    kind: str  # "underground" | "overhead" | "subsea"
-    norm_amps: float
+    ampacity_a: float
 
 
-LINES: tuple[Line, ...] = (
-    Line("Line_Source_N1", SOURCE_BUS, "N1", "underground", 300.0),
-    Line("Line_N1_N2", "N1", "N2", "underground", 250.0),
-    Line("Line_N1_N3", "N1", "N3", "underground", 200.0),
-    Line("Line_N4_N5", "N4", "N5", "underground", 200.0),
-    Line("Line_N4_N6", "N4", "N6", "underground", 180.0),
-    Line("Line_N8_N9", "N8", "N9", "underground", 150.0),
-    Line("Line_N8_N11", "N8", "N11", "overhead", 100.0),
-    Line("Line_N8_N12", "N8", "N12", "overhead", 100.0),
-    Line("Line_1_2", "N2", "N4", "subsea", 150.0),
-    Line("Line_2_3", "N5", "N8", "subsea", 150.0),
-    Line("E_crit_1", "N1", "N8", "subsea", 200.0),
+LINES: tuple[Line, ...] = tuple(
+    Line(ln["edge_id"], ln["from_node"], ln["to_node"], float(ln["ampacity_a"]))
+    for ln in _PIN["lines"]
 )
-
 LINE_BY_NAME: dict[str, Line] = {ln.name: ln for ln in LINES}
-
-# The lines a cyclone can realistically damage: wind hits overhead conductors, not cables.
-OVERHEAD_LINES: tuple[str, ...] = tuple(ln.name for ln in LINES if ln.kind == "overhead")
-
-# Which node sits at the far end of each overhead feeder (its exposure drives trip risk).
-OVERHEAD_END_NODE: dict[str, str] = {"Line_N8_N11": "N11", "Line_N8_N12": "N12"}
-
-# Per-node exposure to wind, 0..1. Nodes at the end of overhead feeders are the most exposed.
-# (Modelling assumption, not measured data — see docs/module3.md.)
-NODE_EXPOSURE: dict[str, float] = {
-    n: (1.0 if n in OVERHEAD_END_NODE.values() else 0.6) for n in NODES
+OVERHEAD_LINES: tuple[str, ...] = tuple(ln.name for ln in LINES)
+# The line that feeds each feeder group from its power station.
+FEED_LINE: dict[str, str] = {
+    ln.bus2: ln.name for ln in LINES if ln.bus1 == STATION[ISLAND_OF[ln.bus1]]
 }
 
-TOTAL_LOAD_KW = sum(LOAD_KW.values())
+
+def capacity_kva(island: str, out: frozenset[str] | set[str] = frozenset()) -> float:
+    """Generating capacity of one island, counted the way M4 counts it: every unit in service."""
+    return sum(
+        u.kva
+        for u in UNITS.values()
+        if u.island == island and u.name not in out and u.name not in PIN_OUT
+    )
 
 
 def tier_weight(tier: int, weights: dict[int, float]) -> float:

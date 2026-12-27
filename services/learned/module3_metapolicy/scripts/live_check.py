@@ -1,7 +1,7 @@
 """Score the FINAL trained gates on the real M4 firewall and on the surrogate, same storms.
 
 The earlier live test (docs §22) used one gate of the pre-fix training run. This one covers all five
-gates of the current recipe (`artifacts/pipeline/final_islanded`). The real M4 cannot represent a
+gates of the current recipe (`artifacts/pipeline/live_islands`). The real M4 cannot represent a
 lost main supply (finding F3), so storms with grid loss are excluded: the question here is whether
 the surrogate we train on agrees with the firewall we are accountable to.
 
@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-CKPT = ROOT / "artifacts" / "pipeline" / "final_islanded"
+CKPT = ROOT / "artifacts" / "pipeline" / "live_islands"
 
 
 def run_seed(args: tuple) -> dict:
@@ -29,14 +29,12 @@ def run_seed(args: tuple) -> dict:
     import torch
 
     torch.set_num_threads(1)
-    from module3.policy.recurrent_gate import RecurrentGate
+    from module3.serve.storm import load_gate_file
     from module3.train.pipeline import _evaluate_all
     from module3.twin.live_m4 import LiveM4Twin
 
-    blob = torch.load(CKPT / f"gate_seed{seed}.pt", weights_only=False, map_location="cpu")
-    model = RecurrentGate(hidden=blob["hidden"], arch=blob["arch"]).eval()
-    model.load_state_dict(blob["state_dict"])
-    cfg = deepcopy(blob["config"])
+    model, config = load_gate_file(CKPT / f"gate_seed{seed}.pt")
+    cfg = deepcopy(config)
     cfg.setdefault("scenario", {})["p_grid_loss"] = 0.0
     sur = _evaluate_all(cfg, {"gate": model}, seed, None, n_random, n_profile)
     live = _evaluate_all(

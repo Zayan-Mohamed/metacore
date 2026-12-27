@@ -40,8 +40,10 @@ const POLICIES: Array<{ key: string; label: string; note: string }> = [
   { key: "always_s1", label: "Always System 1", note: "never deliberates" },
   { key: "always_s2", label: "Always System 2", note: "always deliberates" },
   { key: "threshold", label: "u > threshold", note: "escalate when M2's uncertainty is high" },
+  { key: "m2_trigger", label: "Module 2 trigger", note: "escalate when Module 2 reports a competence drop" },
+  { key: "weather_rule", label: "Wind rule", note: "escalate when 40 km/h wind is here or forecast" },
   { key: "breaker_rule", label: "Outage rule", note: "escalate when an outage is visible" },
-  { key: "oracle", label: "Oracle", note: "reads the true damage; a reference, not deployable and not an upper bound" },
+  { key: "oracle", label: "Oracle", note: "picks by hindsight each hour; a reference, not deployable and not an upper bound" },
 ];
 
 const STAGE_LINES: Array<[number, string]> = [
@@ -245,11 +247,11 @@ function PlanPanel({ step }: { step: StormStep }) {
   );
 }
 
-// The 15 numbers the gate was given this step, with where each one comes from.
+// The 22 numbers the gate was given this step, with where each one comes from.
 function ObsPanel({ step, fields }: { step: StormStep; fields: StormObsField[] }) {
   return (
     <div className="cyclone__plan">
-      <div className="cyclone__plan-title">What the gate saw (its 15 inputs)</div>
+      <div className="cyclone__plan-title">What the gate saw (its 22 inputs)</div>
       <table className="cyclone__plan-table">
         <thead>
           <tr><th>#</th><th>input</th><th>from</th><th>value</th><th>meaning</th></tr>

@@ -2,12 +2,14 @@
 
     ledger inbox (new CEB months, gated) -> fetch (the only network call)
         -> M1 forecast + state + snapshots -> M2 uncertainty
-        -> [M3: not connected, see docs/contracts/m3-live-migration.md] -> M4 grid check
+        -> M3 plan (System 1 or 2) -> M4 grid check: no action for every hour, the plan for this one
         -> store everything -> score earlier forecasts whose hour has now arrived
 
 Each stage is a subprocess speaking JSON, the same way the gateway calls the modules, so the
 learned models and OpenDSS never share a process (ADR 0003) and a stage that fails is recorded
-without taking the others down. A run that loses M2 or M4 is stored as ``partial``.
+without taking the others down. A run that loses M2, M3 or M4 is stored as ``partial``.
+
+Module 3's plan is advice that Module 4 checks; nothing here operates equipment.
 
     python -m app.pipeline once            # run the current hour now
     python -m app.pipeline run             # run now, then at five past every hour, forever
@@ -31,6 +33,7 @@ APP = Path(__file__).resolve().parent
 PYTHONPATH = os.pathsep.join(str(p) for p in (
     REPO / "services" / "learned" / "module1_state_forecasting" / "src",
     REPO / "packages" / "contracts" / "python",
+    REPO / "services" / "learned" / "module3_metapolicy" / "src",
     REPO / "deterministic-core" / "module4_verification" / "src",
     REPO / "deterministic-core" / "module4_semantic_translation" / "src",
 ))
@@ -58,6 +61,15 @@ def _run(stage: str, argv: list[str], stdin: dict | None = None) -> tuple[dict, 
 
 def current_hour() -> str:
     return datetime.now().astimezone().strftime("%Y-%m-%dT%H:00")
+
+
+def previous_gating(conn, now: str) -> dict | None:
+    """Module 3's output for the latest hour before ``now`` (its memory is in there). Re-running
+    an hour therefore starts from the same memory and cannot advance it twice."""
+    row = conn.execute(
+        "SELECT g.payload FROM gating g JOIN runs r ON r.id = g.run_id WHERE r.issued_for < %s "
+        "ORDER BY r.issued_for DESC, r.id DESC LIMIT 1", (now,)).fetchone()
+    return row[0] if row else None
 
 
 def run_once(now: str | None = None) -> dict:
@@ -99,6 +111,7 @@ def run_once(now: str | None = None) -> dict:
         return {"run_id": run_id, "status": "failed", "errors": errors}
 
     node_ids = [n["id"] for n in m1["nodes"]]
+    m2 = m3 = m4 = None
     try:
         m2, stage_ms["module2"] = _run("module2", [str(APP / "m2_runner.py")], {
             "node_ids": node_ids,
@@ -111,13 +124,23 @@ def run_once(now: str | None = None) -> dict:
         errors.append(str(exc))
         status = "partial"
 
+    if m2 is not None:  # without Module 2 there is nothing for Module 3 to gate on
+        try:
+            m3, stage_ms["module3"] = _run("module3", [str(APP / "m3_runner.py")], {
+                "m1": {k: m1[k] for k in ("issued_for", "tau", "nodes", "islands", "snapshots")},
+                "m2": m2, "previous": previous_gating(conn, now)})
+        except StageFailed as exc:
+            errors.append(str(exc))
+            status = "partial"
+
     try:
         t = 23  # the islands block holds 24 h of history, then the forecast hours
         met = [{k: {isl: d[k][t + lead] for isl, d in m1["islands"].items()}
                 for k in ("wind_50m_ms", "precip_mm_hr")}
                for lead in range(len(m1["snapshots"]))]
         m4, stage_ms["module4"] = _run("module4", [str(APP / "m4_runner.py")],
-                                       {"snapshots": m1["snapshots"], "meteorology": met})
+                                       {"snapshots": m1["snapshots"], "meteorology": met,
+                                        "plan": m3["plan"] if m3 else None})
         for h in m4["hours"]:
             conn.execute("INSERT INTO grid_checks (run_id, hour, lead_h, payload) "
                          "VALUES (%s, %s, %s, %s)",
@@ -126,6 +149,11 @@ def run_once(now: str | None = None) -> dict:
     except StageFailed as exc:
         errors.append(str(exc))
         status = "partial"
+
+    if m3 is not None:  # stored even if Module 4 failed: the memory must not be lost
+        check = m4.get("plan_check") if m4 else None
+        conn.execute("INSERT INTO gating (run_id, payload) VALUES (%s, %s)",
+                     (run_id, db.Jsonb({**m3, "grid_check": check})))
 
     t0 = time.perf_counter()
     stage_ms["scored"] = score_arrivals(conn, run_id, now, m1)

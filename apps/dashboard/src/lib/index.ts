@@ -989,7 +989,14 @@ export interface LiveLatest {
     nodes: { node: string; value_u?: number; epistemic_uncertainty: number; competence_drop: boolean; trigger_reason: string;
       state_class: number; class_probabilities: number[]; observed_fraction: number }[];
   } | null;
-  module3: { connected: boolean; reason: string; owner: string };
+  module3: {
+    connected: boolean; reason: string; owner: string;
+    plan?: { origin: string; rationale: string;
+      load_shed: { node_id: string; shed_fraction: number }[];
+      dispatch: { node_id: string; p_kw: number }[] };
+    missing_inputs?: string[];
+    grid_check?: { decision: string } | null;
+  };
   module4: LiveGridHour[];
   ledger?: {
     latest_month: string | null; source: string | null;

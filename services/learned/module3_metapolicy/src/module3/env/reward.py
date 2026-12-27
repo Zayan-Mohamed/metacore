@@ -37,7 +37,7 @@ class RewardConfig:
 def step_reward(outcome: TwinOutcome, used_s2: bool, cfg: RewardConfig) -> tuple[float, dict]:
     """Return (reward, parts). `parts` is logged so every term can be inspected and plotted."""
     serve = cfg.w_serve * outcome.served_fraction
-    viol = cfg.w_viol * (len(outcome.violating_buses) / len(NODES))
+    viol = cfg.w_viol * min(1.0, len(outcome.violating_buses) / len(NODES))
     delib = cfg.deliberation_cost if used_s2 else 0.0
     lat_ms = cfg.latency_s2_ms if used_s2 else cfg.latency_s1_ms
     lat = cfg.w_latency * lat_ms / cfg.latency_budget_ms

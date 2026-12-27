@@ -1,4 +1,4 @@
-"""Simulated cyclone episodes (see cyclone.py)."""
+"""Simulated storm episodes on the real record (see cyclone.py)."""
 
 from .cyclone import (
     HAZARD_STAGES,

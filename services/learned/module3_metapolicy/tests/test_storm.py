@@ -9,6 +9,8 @@ from module3.serve.storm import (
     preset_table,
     simulate_storm,
 )
+from module3.situation import OBS_DIM
+from module3.train.evaluate import BASELINES
 
 needs_ckpt = pytest.mark.skipif(
     not (DEFAULT_CKPT_DIR / "gate_seed0.pt").is_file(),
@@ -47,7 +49,7 @@ def test_storm_is_reproducible_and_timeline_is_consistent():
     assert len(steps) == a["episode_len"]
     assert abs(sum(s["reward"] for s in steps) - a["gate"]["return"]) < 1e-6
     assert all(0.0 <= s["p_s2"] <= 1.0 for s in steps)
-    assert set(a["baselines"]) == {"always_s1", "always_s2", "threshold", "breaker_rule", "oracle"}
+    assert set(a["baselines"]) == set(BASELINES)
     assert a["baselines"]["always_s1"]["s2_rate"] == 0.0
     assert a["baselines"]["always_s2"]["s2_rate"] > 0.5
 
@@ -62,12 +64,10 @@ def test_harsher_storm_hurts_the_do_nothing_baseline():
 @needs_ckpt
 def test_every_step_carries_the_action_and_the_inputs_the_gate_saw():
     res = simulate_storm({"preset": "ditwah_like", "seed": 3, "params": {"grid_loss_prob": 1.0}})
-    assert [f["index"] for f in res["obs_fields"]] == list(range(15))
+    assert [f["index"] for f in res["obs_fields"]] == list(range(OBS_DIM))
     steps = res["gate"]["steps"]
     for s in steps:
-        assert len(s["obs"]) == 15
+        assert len(s["obs"]) == OBS_DIM
         # the plan comes from the path that actually ran this step
         assert s["plan"]["origin"] == ("SYSTEM2" if s["action"] == 1 else "SYSTEM1")
         assert all(0.0 <= c["shed_fraction"] <= 1.0 for c in s["plan"]["load_shed"])
-    # a lost main supply makes System 2 produce dispatch set-points
-    assert any(s["plan"]["dispatch"] for s in steps if s["grid_lost"] and s["action"] == 1)

@@ -17,22 +17,31 @@ import json
 import random
 from pathlib import Path
 
+from module3.scenario import record
 from module3.twin import Disturbance, LiveM4Twin, SurrogateTwin
-from module3.twin.topology import LINES, NODES, OVERHEAD_LINES, PRIORITY_TIER
+from module3.twin.topology import FEED_LINE, FEEDERS, ISLANDS, LINES, NODES, PRIORITY_TIER, UNITS
 
 
 def random_case(rng: random.Random) -> tuple[Disturbance, dict]:
-    pool = list(OVERHEAD_LINES) * 3 + [ln.name for ln in LINES]  # bias toward overhead trips
-    tripped = frozenset(rng.sample(pool, k=rng.choice([0, 0, 1, 1, 2, 3])))
-    shed = []
-    for node in rng.sample(NODES, k=rng.randint(0, 5)):
-        shed.append(
-            {
-                "node_id": node,
-                "shed_fraction": rng.choice([0.1, 0.35, 0.99, 1.0]),
-                "priority_tier": PRIORITY_TIER[node],
-            }
-        )
+    """A recorded hour (M4 solves it), with random line trips, lost standby units and a plan."""
+    rec = record.load()
+    i = rng.randrange(24, len(rec.stamps) - 24)
+    hour = rec.stamps[i]
+    demand = {
+        n: float(rec.load_kw[isl][i]) / len(FEEDERS[isl]) for isl in ISLANDS for n in FEEDERS[isl]
+    }
+    lines = [ln.name for ln in LINES]
+    standby = sorted(u.name for u in UNITS.values() if not u.grid_forming)
+    out = rec.base_out(hour)
+    lost = frozenset(rng.sample(standby, k=rng.choice([0, 0, 1, 2, 4]))) - out
+    shed = [
+        {
+            "node_id": n,
+            "shed_fraction": rng.choice([0.1, 0.35, 0.99, 1.0]),
+            "priority_tier": PRIORITY_TIER[n],
+        }
+        for n in rng.sample(NODES, k=rng.randint(0, 4))
+    ]
     action = {
         "origin": "SYSTEM1",
         "breakers": [],
@@ -41,9 +50,11 @@ def random_case(rng: random.Random) -> tuple[Disturbance, dict]:
         "rationale": "validation",
     }
     return Disturbance(
-        tripped_lines=tripped,
-        pv_factor=rng.choice([1.0, 0.4, 0.0]),
-        diesel_factor=rng.choice([1.0, 0.6]),
+        tripped_lines=frozenset(rng.sample(lines, k=rng.choice([0, 0, 1, 1, 2, 3]))),
+        units_out=lost,
+        base_out=out,
+        demand_kw=demand,
+        hour=hour,
     ), action
 
 
@@ -60,12 +71,22 @@ def main() -> int:
     n_dec = n_set = 0
     served_err = 0.0
     mismatches = []
+    clean = [0, 0]  # [cases Module 4 can solve, decisions that agree among them]
     for i in range(args.n):
         dist, action = random_case(rng)
         s, m = sur.evaluate(action, dist), live.evaluate(action, dist)
         n_dec += int(s.approved == m.approved)
         same_set = set(s.violating_buses) == {b.upper() for b in m.violating_buses}
         n_set += int(same_set)
+        # Module 4 defect (docs/module3.md section 31): an open line that leaves a bus with no
+        # load (a fully shed feeder, or the hybrid plant) gives stale healthy voltages.
+        unloaded = "ELU_HYB_F1" in dist.tripped_lines or any(
+            c["shed_fraction"] >= 1.0 and FEED_LINE[c["node_id"]] in dist.tripped_lines
+            for c in action["load_shed"]
+        )
+        if not unloaded:
+            clean[0] += 1
+            clean[1] += int(s.approved == m.approved and same_set)
         served_err += abs(s.served_fraction - m.served_fraction)
         if s.approved != m.approved or not same_set:
             mismatches.append(
@@ -82,6 +103,8 @@ def main() -> int:
         "decision_agreement": n_dec / args.n,
         "violating_set_agreement": n_set / args.n,
         "mean_abs_served_fraction_error": served_err / args.n,
+        "n_without_unloaded_island": clean[0],
+        "full_agreement_without_unloaded_island": clean[1] / max(clean[0], 1),
         "mismatches_shown": mismatches[:10],
     }
     print(json.dumps(summary, indent=2))

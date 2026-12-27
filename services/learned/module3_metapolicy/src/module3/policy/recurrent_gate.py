@@ -1,8 +1,8 @@
 """RecurrentGate — the learned System1/System2 switch (actor + critic, with memory).
 
-The network reads, at every step, the 14-d observation PLUS what happened last step:
+The network reads, at every step, the observation (module3.situation) PLUS what happened last step:
 
-    input_t = [ obs_t (14) | previous action (2, one-hot) | previous reward (1) | trial_done (1) ]
+    input_t = [ obs_t | previous action (2, one-hot) | previous reward (1) | trial_done (1) ]
 
 and passes it through a GRU (a small recurrent layer that keeps a memory vector between
 steps). That is the RL^2 recipe (Duan et al. 2016): because the previous action and reward
@@ -26,8 +26,8 @@ from __future__ import annotations
 import torch
 import torch.nn as nn
 
-OBS_DIM = 15
-BUDGET_SLOT = 10
+from module3.situation import BUDGET_SLOT, OBS_DIM
+
 EXTRA_DIM = 4  # prev action one-hot (2) + prev reward (1) + trial_done (1)
 REWARD_SCALE = 2.0  # keeps the fed-back reward roughly in [-1, 1]
 
@@ -35,8 +35,8 @@ REWARD_SCALE = 2.0  # keeps the fed-back reward roughly in [-1, 1]
 def build_inputs(obs, prev_action, prev_reward, trial_done) -> torch.Tensor:
     """Stack the per-step inputs. All args are tensors of shape (..., ) matching `obs[..., 0]`.
 
-    obs: (..., 14); prev_action: long (...,); prev_reward / trial_done: float (...,).
-    Returns (..., 18).
+    obs: (..., OBS_DIM); prev_action: long (...,); prev_reward / trial_done: float (...,).
+    Returns (..., OBS_DIM + 4).
     """
     a = torch.nn.functional.one_hot(prev_action.long(), 2).float()
     return torch.cat(

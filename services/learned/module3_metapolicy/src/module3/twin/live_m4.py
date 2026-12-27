@@ -1,15 +1,10 @@
-"""LiveM4Twin — evaluates an action on the REAL M4 firewall through the gateway.
+"""LiveM4Twin - evaluates an action on the REAL M4 firewall through the gateway.
 
-Used only for the final test of a trained policy (the 'hybrid' plan). It talks HTTP to
-`POST {base_url}/api/module4/verify`, so M3 never imports OpenDSS (ADR 0003).
+It talks HTTP to `POST {base_url}/api/module4/verify` (plain mode, Check A), so M3 never imports
+OpenDSS (ADR 0003). M4 is asked about the same recorded hour, with the storm's damage sent the way
+the endpoint accepts it: lost units as `outages`, damaged lines as open breakers.
 
-How the cyclone is applied without changing M4: the disturbance is translated into extra
-commands that ride along with the policy's own action —
-  * a tripped line   -> a breaker command  {edge_id, closed: False}
-  * PV / diesel loss -> a dispatch command lowering that unit's setpoint
-The policy's own load-shed commands are passed through untouched. This is the same
-interface M4 already exposes, so no change to Hariswara's code is required. (A native
-`scenario` field on the request would be cleaner — noted as a future change request.)
+A lost lead genset cannot be represented (it is M4's stiff source), so it raises.
 """
 
 from __future__ import annotations
@@ -20,48 +15,25 @@ import urllib.request
 
 from .base import Disturbance, TwinOutcome
 from .scoring import DEFAULT_TIER_WEIGHTS, priority_weighted_served, shed_fractions
-from .topology import GENERATORS, NODES
+from .topology import FEEDERS, NODES
 
 # A bus below this per-unit voltage is treated as not serving load.
 SERVED_V_MIN_PU = 0.95
 
 
-def overlay_commands(disturbance: Disturbance) -> tuple[list[dict], list[dict]]:
-    """Translate a disturbance into (breaker_commands, dispatch_commands) for M4."""
-    breakers = [{"edge_id": ln, "closed": False} for ln in sorted(disturbance.tripped_lines)]
-    dispatch = []
-    for node, (_name, kind, rated) in GENERATORS.items():
-        factor = (
-            disturbance.pv_factor
-            if kind == "pv"
-            else disturbance.diesel_factor
-            if kind == "diesel"
-            else 1.0
-        )
-        if factor < 1.0:
-            dispatch.append({"node_id": node, "p_kw": rated * factor, "q_kvar": 0.0})
-    return breakers, dispatch
-
-
 def merge_with_overlay(action: dict, disturbance: Disturbance, action_id: str) -> dict:
-    """Combine the policy's action with the physical overlay into one verify request.
+    """Combine the policy's action with the storm's damage into one verify request.
 
-    Overlay breakers win (a damaged line stays open whatever the policy says). The policy's
-    own dispatch wins over the derate overlay for the same node.
+    A damaged line stays open whatever the policy says. A dispatch to a unit the storm took is
+    dropped: the unit would not start, which is not the same as a malformed command.
     """
-    ov_breakers, ov_dispatch = overlay_commands(disturbance)
-    tripped = {b["edge_id"] for b in ov_breakers}
-    breakers = ov_breakers + [
+    tripped = sorted(disturbance.tripped_lines)
+    breakers = [{"edge_id": ln, "closed": False} for ln in tripped] + [
         {"edge_id": b["edge_id"], "closed": bool(b["closed"])}
         for b in (action.get("breakers") or [])
         if b["edge_id"] not in tripped
     ]
-    policy_nodes = {d["node_id"] for d in (action.get("dispatch") or [])}
-    dispatch = [d for d in ov_dispatch if d["node_id"] not in policy_nodes] + [
-        {"node_id": d["node_id"], "p_kw": float(d["p_kw"]), "q_kvar": float(d.get("q_kvar", 0.0))}
-        for d in (action.get("dispatch") or [])
-    ]
-    return {
+    request = {
         "action_id": action_id,
         "origin": str(action.get("origin", "SYSTEM1")),
         "rationale": str(action.get("rationale", "")),
@@ -74,15 +46,28 @@ def merge_with_overlay(action: dict, disturbance: Disturbance, action_id: str) -
             }
             for c in (action.get("load_shed") or [])
         ],
-        "dispatch": dispatch,
+        "dispatch": [
+            {
+                "node_id": d["node_id"],
+                "p_kw": float(d["p_kw"]),
+                "q_kvar": float(d.get("q_kvar", 0.0)),
+            }
+            for d in (action.get("dispatch") or [])
+            if d["node_id"] not in disturbance.units_out
+        ],
+        "outages": sorted(disturbance.units_out),
+        "mode": "plain",
     }
+    if disturbance.hour:
+        request["hour"] = disturbance.hour
+    return request
 
 
 class LiveM4Twin:
     """Implements the `Twin` protocol against a running gateway."""
 
     def __init__(
-        self, base_url: str = "http://127.0.0.1:8000", timeout_s: float = 10.0, tier_weights=None
+        self, base_url: str = "http://127.0.0.1:8000", timeout_s: float = 30.0, tier_weights=None
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout_s = timeout_s
@@ -106,23 +91,29 @@ class LiveM4Twin:
             ) from exc
 
     def evaluate(self, action: dict, disturbance: Disturbance) -> TwinOutcome:
-        if disturbance.grid_lost:
+        if disturbance.lead_lost:
             raise NotImplementedError(
-                "The real M4 cannot represent a lost main supply (stiff slack source, finding F3): "
-                "tripping Line_Source_N1 collapses every bus. Ask M4 for a grid-lost scenario "
-                "(see the M4 change request in docs/module3.md) or evaluate with p_grid_loss=0."
+                "The real M4 cannot represent a lost lead genset (it is its stiff source). "
+                "Evaluate with p_grid_loss=0."
             )
         self._n += 1
-        payload = merge_with_overlay(action, disturbance, f"m3-live-{self._n:07d}")
-        resp = self._post(payload)
+        resp = self._post(merge_with_overlay(action, disturbance, f"m3-live-{self._n:07d}"))
         approved = resp["decision"] == "DECISION_APPROVE"
-        violating = sorted({v["element_id"] for v in resp.get("violations", [])})
+        inadequate = {a["island"] for a in resp.get("adequacy", []) if a["status"] == "INADEQUATE"}
+        violating = {v["element_id"].upper() for v in resp.get("violations", [])}
+        for isl in inadequate:  # report the feeders, as the surrogate does
+            violating |= set(FEEDERS[isl])
         voltages = {b["bus_name"].upper(): float(b["voltage_pu"]) for b in resp.get("buses", [])}
-        energized = frozenset(n for n in NODES if voltages.get(n, 0.0) >= SERVED_V_MIN_PU)
-        served = priority_weighted_served(shed_fractions(action), energized, self.tier_weights)
+        dead = {n for isl in inadequate for n in FEEDERS[isl]}
+        energized = frozenset(
+            n for n in NODES if voltages.get(n, 0.0) >= SERVED_V_MIN_PU and n not in dead
+        )
+        served = priority_weighted_served(
+            shed_fractions(action), energized, self.tier_weights, disturbance.demand_kw
+        )
         return TwinOutcome(
             approved=approved,
-            violating_buses=violating,
+            violating_buses=[n for n in NODES if n in violating] or sorted(violating),
             served_fraction=served,
             energized=energized,
             latency_ms=float(resp.get("solve_latency_ms", 0.0)),

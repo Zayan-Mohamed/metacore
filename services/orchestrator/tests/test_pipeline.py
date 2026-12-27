@@ -23,7 +23,7 @@ def conn():
         c = psycopg.connect(URL, autocommit=True, connect_timeout=2)
     except psycopg.OperationalError:
         pytest.skip("no test database")
-    c.execute("DROP TABLE IF EXISTS live_scores, grid_checks, uncertainty, forecasts, "
+    c.execute("DROP TABLE IF EXISTS gating, live_scores, grid_checks, uncertainty, forecasts, "
               "weather_fetches, runs CASCADE")
     db.migrate(c)
     yield c

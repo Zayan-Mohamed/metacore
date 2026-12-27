@@ -1,0 +1,1760 @@
+{
+  "main": {
+    "random": {
+      "always_s1": {
+        "return": {
+          "mean": -13.958588788857908,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6051426401392761,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.6977500000000001,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "always_s2": {
+        "return": {
+          "mean": -16.07099847456151,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6155812690679813,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.697625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      },
+      "threshold": {
+        "return": {
+          "mean": -15.698554354280198,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6152638205714975,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.6977500000000001,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.487625,
+          "std": 0.0
+        }
+      },
+      "m2_trigger": {
+        "return": {
+          "mean": -14.796387791267845,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6081129026091517,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.6977500000000001,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.20462500000000003,
+          "std": 0.0
+        }
+      },
+      "weather_rule": {
+        "return": {
+          "mean": -15.173047176020257,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6168401602997468,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.697625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.41387499999999994,
+          "std": 0.0
+        }
+      },
+      "breaker_rule": {
+        "return": {
+          "mean": -13.958588788857908,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6051426401392761,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.6977500000000001,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "oracle": {
+        "return": {
+          "mean": -13.873595916702909,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6094553010412135,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.697625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.055875,
+          "std": 0.0
+        }
+      },
+      "gate": {
+        "return": {
+          "mean": -14.791230152351512,
+          "std": 1.1087657193044138
+        },
+        "served_fraction": {
+          "mean": 0.6077989230956061,
+          "std": 0.0057127687483299406
+        },
+        "reject_rate": {
+          "mean": 0.697725,
+          "std": 5.5901699437513406e-05
+        },
+        "s2_rate": {
+          "mean": 0.199175,
+          "std": 0.26968186697477453
+        }
+      }
+    },
+    "burevi_like": {
+      "always_s1": {
+        "return": {
+          "mean": -8.131868777331366,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6132578902833579,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.704625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "always_s2": {
+        "return": {
+          "mean": -9.877687786944003,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6280914026632002,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.704625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      },
+      "threshold": {
+        "return": {
+          "mean": -9.639912690950196,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6285573413631227,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.704625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.525,
+          "std": 0.0
+        }
+      },
+      "m2_trigger": {
+        "return": {
+          "mean": -8.911471016497137,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6175813622937859,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.704625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.21600000000000003,
+          "std": 0.0
+        }
+      },
+      "weather_rule": {
+        "return": {
+          "mean": -9.07927241648738,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6316163447939078,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.704625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.470375,
+          "std": 0.0
+        }
+      },
+      "breaker_rule": {
+        "return": {
+          "mean": -8.131868777331366,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6132578902833579,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.704625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "oracle": {
+        "return": {
+          "mean": -7.973466877918172,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6212911640260228,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.704625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.1045,
+          "std": 0.0
+        }
+      },
+      "gate": {
+        "return": {
+          "mean": -8.837286725264661,
+          "std": 0.9666831087551019
+        },
+        "served_fraction": {
+          "mean": 0.6171720659341917,
+          "std": 0.008513678341289731
+        },
+        "reject_rate": {
+          "mean": 0.704625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.195275,
+          "std": 0.2662439611991228
+        }
+      }
+    },
+    "ditwah_like": {
+      "always_s1": {
+        "return": {
+          "mean": -28.903119832070367,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5400860020991203,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.66275,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "always_s2": {
+        "return": {
+          "mean": -31.320019842550426,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5469060019681198,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.66275,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      },
+      "threshold": {
+        "return": {
+          "mean": -30.858461664831616,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5464944791896046,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.66275,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.468375,
+          "std": 0.0
+        }
+      },
+      "m2_trigger": {
+        "return": {
+          "mean": -29.850835992191247,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5425585500976093,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.66275,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.21837499999999999,
+          "std": 0.0
+        }
+      },
+      "weather_rule": {
+        "return": {
+          "mean": -30.25493633738415,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.548752045782698,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.66275,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.3887500000000001,
+          "std": 0.0
+        }
+      },
+      "breaker_rule": {
+        "return": {
+          "mean": -28.903119832070367,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5400860020991203,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.66275,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "oracle": {
+        "return": {
+          "mean": -28.870195145947267,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.542400310675659,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.66275,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.030250000000000003,
+          "std": 0.0
+        }
+      },
+      "gate": {
+        "return": {
+          "mean": -29.89397816807873,
+          "std": 1.3291911232772158
+        },
+        "served_fraction": {
+          "mean": 0.5419127728990157,
+          "std": 0.0038734946204563372
+        },
+        "reject_rate": {
+          "mean": 0.66275,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.215625,
+          "std": 0.28851857609173104
+        }
+      }
+    },
+    "ditwah_2025": {
+      "always_s1": {
+        "return": {
+          "mean": -26.139266412871656,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5459466698391042,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.8190000000000001,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "always_s2": {
+        "return": {
+          "mean": -27.074310611928837,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5587898673508895,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.8097500000000002,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      },
+      "threshold": {
+        "return": {
+          "mean": -27.373151749422682,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5594606031322165,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.8113750000000002,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      },
+      "m2_trigger": {
+        "return": {
+          "mean": -26.422291715826244,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.550547603552172,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.816875,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.26062499999999994,
+          "std": 0.0
+        }
+      },
+      "weather_rule": {
+        "return": {
+          "mean": -26.886343007096098,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5611394624112989,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.8097500000000002,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      },
+      "breaker_rule": {
+        "return": {
+          "mean": -26.139266412871656,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5459466698391042,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.8190000000000001,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "oracle": {
+        "return": {
+          "mean": -24.33038571092064,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5536884286134919,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.8097500000000002,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.19137499999999996,
+          "std": 0.0
+        }
+      },
+      "gate": {
+        "return": {
+          "mean": -26.467068060330906,
+          "std": 0.3214133492532346
+        },
+        "served_fraction": {
+          "mean": 0.5490802992458637,
+          "std": 0.007046958318879333
+        },
+        "reject_rate": {
+          "mean": 0.8168750000000001,
+          "std": 0.004027250923396695
+        },
+        "s2_rate": {
+          "mean": 0.149525,
+          "std": 0.23569021643886703
+        }
+      }
+    }
+  },
+  "lead_loss": {
+    "random": {
+      "always_s1": {
+        "return": {
+          "mean": -13.979077802950833,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6050115274631145,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.6977500000000001,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "always_s2": {
+        "return": {
+          "mean": -16.091487488654433,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6154501563918197,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.697625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      },
+      "threshold": {
+        "return": {
+          "mean": -15.73219645224337,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6151497943469579,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.6977500000000001,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.49037499999999995,
+          "std": 0.0
+        }
+      },
+      "m2_trigger": {
+        "return": {
+          "mean": -14.800280246506063,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6081597469186741,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.6977500000000001,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.20512500000000003,
+          "std": 0.0
+        }
+      },
+      "weather_rule": {
+        "return": {
+          "mean": -15.19353619011318,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6167090476235852,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.697625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.41387499999999994,
+          "std": 0.0
+        }
+      },
+      "breaker_rule": {
+        "return": {
+          "mean": -13.979077802950833,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6050115274631145,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.6977500000000001,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "oracle": {
+        "return": {
+          "mean": -13.894084930795833,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.609324188365052,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.697625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.055875,
+          "std": 0.0
+        }
+      },
+      "gate": {
+        "return": {
+          "mean": -14.813673103424867,
+          "std": 1.1120442002265165
+        },
+        "served_fraction": {
+          "mean": 0.6076690862071891,
+          "std": 0.005706526359290027
+        },
+        "reject_rate": {
+          "mean": 0.697725,
+          "std": 5.5901699437513406e-05
+        },
+        "s2_rate": {
+          "mean": 0.199375,
+          "std": 0.26988258442330065
+        }
+      }
+    },
+    "burevi_like": {
+      "always_s1": {
+        "return": {
+          "mean": -8.150378071284202,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6132140241089474,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.704625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "always_s2": {
+        "return": {
+          "mean": -9.89619708089684,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6280475364887897,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.704625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      },
+      "threshold": {
+        "return": {
+          "mean": -9.65237864706118,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6286372669117353,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.704625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.527625,
+          "std": 0.0
+        }
+      },
+      "m2_trigger": {
+        "return": {
+          "mean": -8.953345659910608,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6176991792511175,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.704625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.22287500000000005,
+          "std": 0.0
+        }
+      },
+      "weather_rule": {
+        "return": {
+          "mean": -9.097781710440215,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6315724786194974,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.704625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.470375,
+          "std": 0.0
+        }
+      },
+      "breaker_rule": {
+        "return": {
+          "mean": -8.150378071284202,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6132140241089474,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.704625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "oracle": {
+        "return": {
+          "mean": -7.992598255956061,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6212230218005492,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.704625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.10425,
+          "std": 0.0
+        }
+      },
+      "gate": {
+        "return": {
+          "mean": -8.86035568914044,
+          "std": 0.9707766865814927
+        },
+        "served_fraction": {
+          "mean": 0.6171114038857446,
+          "std": 0.008489584260138761
+        },
+        "reject_rate": {
+          "mean": 0.704625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.1956,
+          "std": 0.26641830654536486
+        }
+      }
+    },
+    "ditwah_like": {
+      "always_s1": {
+        "return": {
+          "mean": -28.908594403050436,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5400488199618694,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.66275,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "always_s2": {
+        "return": {
+          "mean": -31.325494413530496,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5468688198308689,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.66275,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      },
+      "threshold": {
+        "return": {
+          "mean": -30.86140507971165,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5465814365036042,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.66275,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.47025,
+          "std": 0.0
+        }
+      },
+      "m2_trigger": {
+        "return": {
+          "mean": -29.84370884051658,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5424066394935426,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.66275,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.21425,
+          "std": 0.0
+        }
+      },
+      "weather_rule": {
+        "return": {
+          "mean": -30.26041090836422,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5487148636454471,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.66275,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.3887500000000001,
+          "std": 0.0
+        }
+      },
+      "breaker_rule": {
+        "return": {
+          "mean": -28.908594403050436,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5400488199618694,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.66275,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "oracle": {
+        "return": {
+          "mean": -28.87566971692734,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.542363128538408,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.66275,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.030250000000000003,
+          "std": 0.0
+        }
+      },
+      "gate": {
+        "return": {
+          "mean": -29.89881673512454,
+          "std": 1.327947360116228
+        },
+        "served_fraction": {
+          "mean": 0.5418752908109431,
+          "std": 0.0038783073639194845
+        },
+        "reject_rate": {
+          "mean": 0.66275,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.21550000000000002,
+          "std": 0.2883653417324974
+        }
+      }
+    },
+    "ditwah_2025": {
+      "always_s1": {
+        "return": {
+          "mean": -26.220269290434473,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5458091338695692,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.8190000000000001,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "always_s2": {
+        "return": {
+          "mean": -27.124405643182122,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5586949294602234,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.8097500000000002,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      },
+      "threshold": {
+        "return": {
+          "mean": -27.463956798826818,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5592942900146649,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.8112500000000001,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      },
+      "m2_trigger": {
+        "return": {
+          "mean": -26.511157455750723,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5503742818031161,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.816875,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.26062499999999994,
+          "std": 0.0
+        }
+      },
+      "weather_rule": {
+        "return": {
+          "mean": -26.928263520156158,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.561052955998048,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.8097500000000002,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      },
+      "breaker_rule": {
+        "return": {
+          "mean": -26.220269290434473,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5458091338695692,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.8190000000000001,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "oracle": {
+        "return": {
+          "mean": -24.390835940411517,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.553651550744856,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.8097500000000002,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.19137499999999996,
+          "std": 0.0
+        }
+      },
+      "gate": {
+        "return": {
+          "mean": -26.542523157440957,
+          "std": 0.31074830221833954
+        },
+        "served_fraction": {
+          "mean": 0.5489509105319881,
+          "std": 0.007069711987843657
+        },
+        "reject_rate": {
+          "mean": 0.8168750000000001,
+          "std": 0.0040272509233967
+        },
+        "s2_rate": {
+          "mean": 0.14945,
+          "std": 0.23571488007230262
+        }
+      }
+    }
+  },
+  "scada": {
+    "random": {
+      "always_s1": {
+        "return": {
+          "mean": -13.958588788857908,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6051426401392761,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.6977500000000001,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "always_s2": {
+        "return": {
+          "mean": -1.1061852380043324,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6155789345249459,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.46112499999999995,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      },
+      "threshold": {
+        "return": {
+          "mean": 10.706817100409062,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6151434637551133,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.37575,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.487625,
+          "std": 0.0
+        }
+      },
+      "m2_trigger": {
+        "return": {
+          "mean": -1.410720510579975,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6080274936177501,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.570375,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.20462500000000003,
+          "std": 0.0
+        }
+      },
+      "weather_rule": {
+        "return": {
+          "mean": 8.180356495308049,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6166327061913506,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.401875,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.41387499999999994,
+          "std": 0.0
+        }
+      },
+      "breaker_rule": {
+        "return": {
+          "mean": 9.072898281630263,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6137687285203782,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.42450000000000004,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.3075,
+          "std": 0.0
+        }
+      },
+      "oracle": {
+        "return": {
+          "mean": 26.054039052935558,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6168544881616945,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.19537500000000002,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.553375,
+          "std": 0.0
+        }
+      },
+      "gate": {
+        "return": {
+          "mean": 26.531040624179912,
+          "std": 3.889060997555283
+        },
+        "served_fraction": {
+          "mean": 0.6171911578022488,
+          "std": 0.0005354563910528302
+        },
+        "reject_rate": {
+          "mean": 0.218175,
+          "std": 0.021427129415766345
+        },
+        "s2_rate": {
+          "mean": 0.55715,
+          "std": 0.0046058726100490326
+        }
+      }
+    },
+    "burevi_like": {
+      "always_s1": {
+        "return": {
+          "mean": -8.131868777331366,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6132578902833579,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.704625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "always_s2": {
+        "return": {
+          "mean": 2.377734316991749,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.627877928962397,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.466875,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      },
+      "threshold": {
+        "return": {
+          "mean": 15.47188462023647,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6278298077529559,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.361,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.525,
+          "std": 0.0
+        }
+      },
+      "m2_trigger": {
+        "return": {
+          "mean": 3.281587299414724,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.617119591242684,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.5746249999999999,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.21600000000000003,
+          "std": 0.0
+        }
+      },
+      "weather_rule": {
+        "return": {
+          "mean": 14.035241017878814,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6306102627234853,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.358625,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.470375,
+          "std": 0.0
+        }
+      },
+      "breaker_rule": {
+        "return": {
+          "mean": 14.811455755409852,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6266971969426232,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.377,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.3658749999999999,
+          "std": 0.0
+        }
+      },
+      "oracle": {
+        "return": {
+          "mean": 29.193652792976213,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.6304519099122026,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.19887500000000002,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      },
+      "gate": {
+        "return": {
+          "mean": 27.500258811796055,
+          "std": 3.5154794437920156
+        },
+        "served_fraction": {
+          "mean": 0.6308969851474509,
+          "std": 0.0006638033993290254
+        },
+        "reject_rate": {
+          "mean": 0.23160000000000003,
+          "std": 0.026859792208801633
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      }
+    },
+    "ditwah_like": {
+      "always_s1": {
+        "return": {
+          "mean": -28.903119832070367,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5400860020991203,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.66275,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "always_s2": {
+        "return": {
+          "mean": -18.507279147794087,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.546909010652574,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.46449999999999997,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      },
+      "threshold": {
+        "return": {
+          "mean": -0.6002450350764321,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5463784370615445,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.37024999999999997,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.468375,
+          "std": 0.0
+        }
+      },
+      "m2_trigger": {
+        "return": {
+          "mean": -12.765890316337648,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5424953710457793,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.5380000000000001,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.21837499999999999,
+          "std": 0.0
+        }
+      },
+      "weather_rule": {
+        "return": {
+          "mean": -3.176614301618965,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5486060712297627,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.38812500000000005,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.3887500000000001,
+          "std": 0.0
+        }
+      },
+      "breaker_rule": {
+        "return": {
+          "mean": -3.9770815305884413,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5472179808676442,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.42662500000000003,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.28400000000000003,
+          "std": 0.0
+        }
+      },
+      "oracle": {
+        "return": {
+          "mean": 24.505739683145784,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5481454960393219,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.15449999999999997,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.56125,
+          "std": 0.0
+        }
+      },
+      "gate": {
+        "return": {
+          "mean": 24.694292418232727,
+          "std": 4.639735791932869
+        },
+        "served_fraction": {
+          "mean": 0.5485286552279088,
+          "std": 0.00012289000976113083
+        },
+        "reject_rate": {
+          "mean": 0.1842,
+          "std": 0.021014615449729275
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      }
+    },
+    "ditwah_2025": {
+      "always_s1": {
+        "return": {
+          "mean": -26.139266412871656,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5459466698391042,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.8190000000000001,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "always_s2": {
+        "return": {
+          "mean": -8.896545492431047,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5605744313446119,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.45574999999999993,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      },
+      "threshold": {
+        "return": {
+          "mean": -5.992398888988946,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5607825138876381,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.4441250000000001,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      },
+      "m2_trigger": {
+        "return": {
+          "mean": -8.565281052532363,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5507602368433455,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.627,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.26062499999999994,
+          "std": 0.0
+        }
+      },
+      "weather_rule": {
+        "return": {
+          "mean": -2.222627986636296,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5629671501670463,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.39925000000000005,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      },
+      "breaker_rule": {
+        "return": {
+          "mean": 15.32768102658962,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5639710128323702,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.28324999999999995,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      },
+      "oracle": {
+        "return": {
+          "mean": 8.93453536798713,
+          "std": 0.0
+        },
+        "served_fraction": {
+          "mean": 0.5644316920998391,
+          "std": 0.0
+        },
+        "reject_rate": {
+          "mean": 0.29100000000000004,
+          "std": 0.0
+        },
+        "s2_rate": {
+          "mean": 0.5625,
+          "std": 0.0
+        }
+      },
+      "gate": {
+        "return": {
+          "mean": 13.424557153522102,
+          "std": 8.676280903300693
+        },
+        "served_fraction": {
+          "mean": 0.5642427144190263,
+          "std": 0.0013802109256056225
+        },
+        "reject_rate": {
+          "mean": 0.31072500000000003,
+          "std": 0.029849937185863616
+        },
+        "s2_rate": {
+          "mean": 0.562,
+          "std": 0.001118033988749871
+        }
+      }
+    }
+  }
+}

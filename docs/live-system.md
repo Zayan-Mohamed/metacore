@@ -8,16 +8,20 @@ Open-Meteo (only network call)
   → Module 1: today's inputs, per-asset vulnerability t+1..t+6 (ST-GNN, residual LSTM,
               persistence), the 28-feature state, grid snapshots for now..now+6
   → Module 2: uncertainty per asset (real EDL head, two-hour hysteresis)
-  → Module 3: not connected (docs/contracts/m3-live-migration.md)
-  → Module 4: can the grid carry each hour with no action? (risk-certified, northern-islands-v1)
-  → PostgreSQL: runs, weather_fetches, forecasts, uncertainty, grid_checks, live_scores
+  → Module 3: System 1 or System 2 plan for this hour (advice; docs/module3.md section 31)
+  → Module 4: can the grid carry each hour with no action, and does M3's plan pass?
+              (risk-certified, northern-islands-v1)
+  → PostgreSQL: runs, weather_fetches, forecasts, uncertainty, gating, grid_checks, live_scores
   → scoring: each stored forecast is compared with the score its hour actually reached
 ```
 
 **What is live and what is modelled.** Weather is today's: a numerical weather model, so it is
 marked interpolated. Load is the latest ledger year's same month, shaped by today's temperature.
 Fragility is carried forward from the last ledger month (stale). The islands have no electrical
-telemetry, and nothing claims they do.
+telemetry, and nothing claims they do: Module 3's three SCADA inputs are marked missing. Nothing
+in this system switches equipment. Module 3's gate is
+`services/learned/module3_metapolicy/artifacts/pipeline/live_islands/gate_seed0.pt`
+(`METACORE_M3_CKPT` overrides it).
 
 ## Run it on this laptop
 

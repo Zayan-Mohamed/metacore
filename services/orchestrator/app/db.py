@@ -54,6 +54,11 @@ CREATE TABLE IF NOT EXISTS grid_checks (     -- Module 4, one row per hour check
     PRIMARY KEY (run_id, lead_h)
 );
 
+CREATE TABLE IF NOT EXISTS gating (          -- Module 3: plan, decision, memory, M4's verdict
+    run_id     BIGINT PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
+    payload    JSONB NOT NULL
+);
+
 -- Every workbook dropped into the ledger inbox, accepted or rejected (module1.data.live_ledger).
 CREATE TABLE IF NOT EXISTS ledger_updates (
     sha256     TEXT PRIMARY KEY,

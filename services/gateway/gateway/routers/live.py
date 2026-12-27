@@ -15,16 +15,17 @@ router = APIRouter(prefix="/live", tags=["live"])
 
 DB_URL = os.environ.get("METACORE_DB_URL", "postgresql://metacore@127.0.0.1:5433/metacore")
 
-# Module 3 is not wired into the live chain yet: its actions and gates are built for the retired
-# delft-3island network. The screen shows this instead of a decision.
-M3_STATUS = {
-    "connected": False,
-    "reason": ("Module 3's control actions use the retired delft-3island network (N1..N12, tie "
-               "lines), so Module 4 rejects them as malformed on the real four-island grid, and "
-               "its gate expects SCADA inputs (tripped lines, generation available) that do not "
-               "exist. Migration list: docs/contracts/m3-live-migration.md."),
-    "owner": "Saabir (Module 3)",
-}
+M3_OWNER = "Saabir (Module 3)"
+
+
+def m3_status(stored: dict[str, Any] | None) -> dict[str, Any]:
+    """The run's Module 3 output for the screen, or why there is none."""
+    if stored is None:
+        return {"connected": False, "owner": M3_OWNER,
+                "reason": "Module 3 did not decide in this run (see the run's errors)."}
+    keep = ("plan", "decision", "missing_inputs", "action_probs", "grid_check")
+    return {"connected": True, "owner": M3_OWNER, "reason": "",
+            **{k: stored[k] for k in keep if k in stored}}
 
 
 def _conn():
@@ -50,6 +51,10 @@ def latest() -> dict[str, Any]:
         m2 = c.execute("SELECT payload FROM uncertainty WHERE run_id = %s", (run_id,)).fetchone()
         grid = c.execute("SELECT payload FROM grid_checks WHERE run_id = %s ORDER BY lead_h",
                          (run_id,)).fetchall()
+        try:
+            m3 = c.execute("SELECT payload FROM gating WHERE run_id = %s", (run_id,)).fetchone()
+        except Exception:  # noqa: BLE001 -- a store from before Module 3 was connected
+            m3 = None
         last = c.execute("SELECT max(started_at), count(*) FROM runs").fetchone()
         try:
             ledger = c.execute("SELECT file, received, status, result FROM ledger_updates "
@@ -67,7 +72,7 @@ def latest() -> dict[str, Any]:
         "weather_fetch": row[8],
         "module1": m1,
         "module2": m2[0] if m2 else None,
-        "module3": M3_STATUS,
+        "module3": m3_status(m3[0] if m3 else None),
         "module4": [g[0] for g in grid],
         "ledger": {"latest_month": m1.get("ledger_latest_month"), "source": m1.get("ledger_source"),
                    "recent_files": [{"file": f, "received": r, "status": s,
