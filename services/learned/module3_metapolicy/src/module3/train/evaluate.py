@@ -8,10 +8,13 @@ Policies:
     always_s1      never deliberate
     always_s2      always request System 2 (budget forces S1 once it runs out)
     threshold      System 2 iff u > threshold_u        <- the 'why not just a threshold?' rule
-    breaker_rule   System 2 iff an outage is visible (a tripped feeder or a lost main supply)
-                   and the storm is >= elevated
-    oracle         System 2 iff an outage ACTUALLY exists (cheats with ground truth;
-                   an upper-ish bound on what any gate that cannot see truth could reach)
+    m2_trigger     System 2 iff M2 reports a competence drop (value or sensing)
+    weather_rule   System 2 iff wind reaches 40 km/h now or in the next six hours
+    breaker_rule   System 2 iff SCADA shows an outage and the wind is already 40 km/h. With no
+                   SCADA (the live islands) it never escalates, i.e. it equals always_s1
+    oracle         System 2 iff it earns more on THIS step than System 1 (cheats: it reads the
+                   true damage through the twin). Greedy per step, so it ignores the budget's
+                   future value
     gate           the trained RecurrentGate (greedy), memory carried through the storm
 """
 
@@ -26,8 +29,9 @@ from module3.env.cyclone_env import CycloneGatingEnv
 from module3.policy.recurrent_gate import RecurrentGate, build_inputs
 from module3.scenario.cyclone import HAZARD_STAGES, sample_params
 
-BASELINES = ("always_s1", "always_s2", "threshold", "breaker_rule", "oracle")
-
+BASELINES = (
+    "always_s1", "always_s2", "threshold", "m2_trigger", "weather_rule", "breaker_rule", "oracle",
+)
 
 @dataclass(frozen=True)
 class GateTuning:
@@ -54,17 +58,22 @@ class GateTuning:
         return mode, held + 1
 
 
-def _baseline_action(name: str, obs: np.ndarray, truth_tripped: int, thr_u: float) -> int:
+def _baseline_action(name: str, obs: np.ndarray, env: CycloneGatingEnv, thr_u: float) -> int:
     if name == "always_s1":
         return 0
     if name == "always_s2":
         return 1
     if name == "threshold":
         return int(obs[0] > thr_u)
+    if name == "m2_trigger":
+        return int(obs[2] > 0 or obs[3] > 0)
+    if name == "weather_rule":
+        return int(obs[20] < 1.0)
     if name == "breaker_rule":
-        return int((obs[12] > 0 or obs[14] > 0) and obs[8] >= 0.33)
+        return int((obs[12] > 0 or obs[14] > 0) and obs[20] == 0.0)
     if name == "oracle":
-        return int(truth_tripped > 0)
+        r1, r2 = env.peek()
+        return int(r2 > r1)
     raise KeyError(name)
 
 
@@ -89,7 +98,6 @@ def run_episode(
     by_stage = {s: [0, 0] for s in HAZARD_STAGES}
     by_reason = {r: [0, 0] for r in ("none", "value", "sensing", "both")}
     by_damage = {"no_trip": [0, 0], "trip": [0, 0]}  # steps with / without a feeder really out
-    truth = 0
     flips, last_eff = 0, 0
     mode, held = 0, 10**6
     done = False
@@ -110,10 +118,9 @@ def run_episode(
                 mode, held = tuning.step(p2, mode, held)
                 action = mode
         else:
-            action = _baseline_action(policy, obs, truth, thr_u)
+            action = _baseline_action(policy, obs, env, thr_u)
         obs, r, _, done, info = env.step(action)
         prev_a, prev_r = info["effective_action"], float(r)
-        truth = info["n_tripped_truth"] + int(info["grid_lost_truth"])
         ret += r
         served += info["served_fraction"]
         delib += info["reward_parts"]["deliberation"]
@@ -128,7 +135,9 @@ def run_episode(
         by_stage[info["severity"]][1] += info["effective_action"]
         by_reason[info["trigger_reason"]][0] += 1
         by_reason[info["trigger_reason"]][1] += info["effective_action"]
-        key = "trip" if (info["n_tripped_truth"] > 0 or info["grid_lost_truth"]) else "no_trip"
+        lost = info["n_tripped_truth"] + info["n_units_lost_truth"]
+        damaged = lost + int(info["grid_lost_truth"])
+        key = "trip" if damaged else "no_trip"
         by_damage[key][0] += 1
         by_damage[key][1] += info["effective_action"]
     return {

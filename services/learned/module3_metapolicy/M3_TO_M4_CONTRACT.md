@@ -3,7 +3,7 @@
 Per the master plan register, your verifier builds against this **mock stream**
 until my real gRPC output is live. Two message types are emitted per control step
 (alternating lines in `sample_m3_to_m4.jsonl`): a `ProposedControlAction` and its
-accompanying `GatingDecision`. Field names match `packages/contracts/proto/module3.proto`
+accompanying `GatingDecision`. Element names are those of `northern-islands-v1` (load buses `NAI_F1` … `ELU_F2`, units such as `NAI_DG2`, lines such as `NAI_PS_F1`). Regenerate with `python scripts/make_sample.py`. Field names match `packages/contracts/proto/module3.proto`
 (JSON transport, same precedent as M2's starter).
 
 ## ProposedControlAction
@@ -26,7 +26,7 @@ accompanying `GatingDecision`. Field names match `packages/contracts/proto/modul
 | `action_id` | string | same as the paired action | — |
 | `chosen` | string | effective path after budget fallback | `SYSTEM1` / `SYSTEM2` |
 | `epistemic_at_decision` | float | M2's `u` at the gate | 0..1 |
-| `expected_survival_benefit` | float | reward-model benefit term | — |
+| `expected_survival_benefit` | float or null | reward-model benefit term; `null` on the live path, where it is not estimated | — |
 | `deliberation_cost` | float | cost charged this step (0 if S1) | ≥ 0 |
 | `latency_ms` | float | stand-in path latency | — |
 | `budget_exhausted_fallback` | bool | true when S2 was requested but budget forced S1 | — |

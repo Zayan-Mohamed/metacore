@@ -5,7 +5,7 @@ scripts a developer runs by hand (see that module's README). These are dev-tool 
 the live gRPC hot path (that is gating_decision_svc, addressed separately via MODULE3_ADDR).
 
   POST /module3/run       scripts/demo_run.py   train a small PPO gate, score it vs the baselines
-  POST /module3/generate  scripts/step_run.py   draw a situation and show the 15 gate inputs
+  POST /module3/generate  scripts/step_run.py   draw a situation and show the 22 gate inputs
   POST /module3/process   scripts/step_run.py   run the saved gate on that situation
   POST /module3/storm     scripts/storm_run.py  play one user-defined cyclone (Cyclone lab)
 

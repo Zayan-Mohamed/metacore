@@ -1,0 +1,169 @@
+{
+  "n": 300,
+  "decision_agreement": 0.8566666666666667,
+  "violating_set_agreement": 0.85,
+  "mean_abs_served_fraction_error": 0.019842406883976517,
+  "n_without_unloaded_island": 235,
+  "full_agreement_without_unloaded_island": 1.0,
+  "mismatches_shown": [
+    {
+      "case": 2,
+      "tripped": [
+        "ANA_PS_F1",
+        "NAI_PS_F1"
+      ],
+      "shed": {
+        "DEL_F2": 1.0,
+        "ANA_F1": 1.0
+      },
+      "surrogate": [
+        "NAI_F1"
+      ],
+      "live": []
+    },
+    {
+      "case": 5,
+      "tripped": [
+        "ANA_PS_F1",
+        "ELU_HYB_F1"
+      ],
+      "shed": {
+        "NAI_F2": 0.99,
+        "ANA_F1": 0.35
+      },
+      "surrogate": [
+        "ANA_F1"
+      ],
+      "live": []
+    },
+    {
+      "case": 11,
+      "tripped": [
+        "ELU_HYB_F1",
+        "NAI_PS_F2"
+      ],
+      "shed": {
+        "DEL_F2": 0.1
+      },
+      "surrogate": [
+        "NAI_F2"
+      ],
+      "live": []
+    },
+    {
+      "case": 23,
+      "tripped": [
+        "DEL_PS_F1",
+        "NAI_PS_F2"
+      ],
+      "shed": {
+        "ANA_F2": 0.1,
+        "DEL_F1": 1.0,
+        "DEL_F2": 0.35
+      },
+      "surrogate": [
+        "NAI_F2"
+      ],
+      "live": []
+    },
+    {
+      "case": 28,
+      "tripped": [
+        "DEL_PS_F1",
+        "ELU_PS_F1",
+        "ELU_PS_F2"
+      ],
+      "shed": {
+        "ANA_F2": 0.1,
+        "DEL_F1": 1.0
+      },
+      "surrogate": [
+        "ELU_F1",
+        "ELU_F2"
+      ],
+      "live": []
+    },
+    {
+      "case": 39,
+      "tripped": [
+        "DEL_PS_F1",
+        "ELU_PS_F2"
+      ],
+      "shed": {
+        "DEL_F1": 1.0,
+        "NAI_F1": 0.99,
+        "NAI_F2": 0.35,
+        "DEL_F2": 0.1
+      },
+      "surrogate": [
+        "ELU_F2"
+      ],
+      "live": []
+    },
+    {
+      "case": 43,
+      "tripped": [
+        "ELU_PS_F1",
+        "NAI_PS_F1"
+      ],
+      "shed": {
+        "ANA_F2": 0.35,
+        "ELU_F1": 1.0,
+        "NAI_F2": 0.99
+      },
+      "surrogate": [
+        "NAI_F1"
+      ],
+      "live": [
+        "NAI_F1",
+        "ELU_F1"
+      ]
+    },
+    {
+      "case": 61,
+      "tripped": [
+        "ELU_HYB_F1",
+        "NAI_PS_F2"
+      ],
+      "shed": {
+        "ANA_F1": 0.99,
+        "ELU_F2": 0.35
+      },
+      "surrogate": [
+        "NAI_F2"
+      ],
+      "live": []
+    },
+    {
+      "case": 62,
+      "tripped": [
+        "DEL_PS_F2",
+        "ELU_HYB_F1"
+      ],
+      "shed": {
+        "DEL_F2": 0.99
+      },
+      "surrogate": [
+        "DEL_F2"
+      ],
+      "live": []
+    },
+    {
+      "case": 64,
+      "tripped": [
+        "DEL_PS_F2",
+        "ELU_HYB_F1",
+        "NAI_PS_F1"
+      ],
+      "shed": {
+        "NAI_F2": 1.0,
+        "ELU_F2": 0.99
+      },
+      "surrogate": [
+        "NAI_F1",
+        "DEL_F2"
+      ],
+      "live": []
+    }
+  ]
+}

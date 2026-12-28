@@ -1,121 +1,42 @@
-"""SurrogateTwin — a fast, reduced-order stand-in for the OpenDSS firewall.
+"""SurrogateTwin - a fast stand-in for M4's firewall on northern-islands-v1.
 
-Why it exists: PPO needs hundreds of thousands of grid evaluations; the real firewall takes
-~13 ms each (it recompiles the circuit every call), so training against it would take hours.
-This model reproduces the *verdict logic* the real twin showed in our probes, in microseconds.
+What it models, following M4's rules:
+  1. CONNECTIVITY. A feeder group is energised while its line from the power station is closed.
+  2. DEAD BUS.     A de-energised feeder that still carries load breaks the voltage limit; one
+                   whose load is fully shed does not.
+  3. ADEQUACY.     Per island: apparent-power demand against the rating of every unit in service
+                   (M4 counts units whether or not they are running, so dispatch changes nothing).
+  4. MALFORMED.    Unknown names, or dispatch to a unit the ledger has out, reject the action.
 
-What it models (and nothing more):
-  1. CONNECTIVITY. Starting at the source bus, walk every line that is not tripped. A bus
-     that cannot be reached is de-energised.
-  2. VOLTAGE VIOLATION. A de-energised bus reads 0 pu in OpenDSS, which breaks the 0.95 pu
-     limit -> UNDERVOLTAGE. The one exception found by probing: a bus whose every incident
-     line is out AND that has no generator AND whose load is fully shed is simply not part
-     of the solved circuit, so it reports nothing.
-  3. MALFORMED ACTIONS. Naming a bus or line the twin does not have is rejected outright.
+What it does NOT model: line thermal loading and voltage drop (both far inside limits at the
+recorded demand), and anything with a time dimension (ramping, battery state of charge).
 
-What it does NOT model (be honest in the paper):
-  * Thermal overload and over-voltage from extreme dispatch. The planner never produces
-    such setpoints, so the surrogate never flags them.
-  * Generation adequacy. The twin has a stiff 100 MVA slack source, so PV derating or
-    diesel loss never causes a violation in the real twin either. Those disturbances are
-    carried in the scenario and the gate's observation, not in the verdict.
-
-ISLANDED MODE (`Disturbance.grid_lost = True`) -- NOT in the real M4 yet.
-  When the main supply is lost, every group of buses still joined by working lines must run on
-  its own generators. A group COLLAPSES (all its buses read as violations, nothing is served) if
-  its demand exceeds the generation it has: PV x pv_factor, diesel x diesel_factor, battery at
-  rating. This is the shortage the proper System 2 has to plan around. Because the real M4
-  cannot represent it (stiff source; finding F3), this part is an M3-side ASSUMPTION and is
-  never validated by `validate_surrogate.py`. It is replaced once M4 grows a grid-lost scenario
-  (see the M4 change request in docs/module3.md).
-
-It is validated, not trusted: `scripts/validate_surrogate.py` replays random scenarios
-against the live M4 and reports the agreement rate.
+Two assumptions M4 cannot check:
+  * a LOST LEAD GENSET removes its rating (M4 holds it as a stiff source that never fails);
+  * an island whose demand exceeds its capacity COLLAPSES - nothing on it is served. M4 only
+    reports the inadequacy.
+`scripts/validate_surrogate.py` compares the rest against the real M4.
 """
 
 from __future__ import annotations
 
-from collections import defaultdict
 from collections.abc import Mapping
 
 from .base import Disturbance, TwinOutcome
 from .scoring import DEFAULT_TIER_WEIGHTS, priority_weighted_served, shed_fractions
 from .topology import (
-    GENERATORS,
+    FEED_LINE,
+    FEEDERS,
+    ISLANDS,
     LINE_BY_NAME,
-    LINES,
     LOAD_KW,
     NODES,
-    SOURCE_BUS,
+    POWER_FACTOR,
+    UNITS,
+    capacity_kva,
 )
 
 _EPS = 1e-6
-
-
-def energized_buses(tripped: frozenset[str], extra_open: frozenset[str] = frozenset()) -> set[str]:
-    """Buses reachable from the source through lines that are neither tripped nor opened."""
-    adj: dict[str, list[str]] = defaultdict(list)
-    for ln in LINES:
-        if ln.name in tripped or ln.name in extra_open:
-            continue
-        adj[ln.bus1].append(ln.bus2)
-        adj[ln.bus2].append(ln.bus1)
-    seen = {SOURCE_BUS}
-    stack = [SOURCE_BUS]
-    while stack:
-        cur = stack.pop()
-        for nxt in adj[cur]:
-            if nxt not in seen:
-                seen.add(nxt)
-                stack.append(nxt)
-    return seen
-
-
-def connected_groups(
-    tripped: frozenset[str],
-    extra_open: frozenset[str] = frozenset(),
-    grid_lost: bool = False,
-) -> list[set[str]]:
-    """Groups of real buses still joined to each other by working lines.
-
-    With the main supply lost, the source bus is cut away, so each group has to stand alone.
-    """
-    adj: dict[str, list[str]] = defaultdict(list)
-    for ln in LINES:
-        if ln.name in tripped or ln.name in extra_open:
-            continue
-        if grid_lost and SOURCE_BUS in (ln.bus1, ln.bus2):
-            continue
-        adj[ln.bus1].append(ln.bus2)
-        adj[ln.bus2].append(ln.bus1)
-    seen: set[str] = set()
-    groups: list[set[str]] = []
-    for start in NODES:
-        if start in seen:
-            continue
-        comp, stack = set(), [start]
-        while stack:
-            cur = stack.pop()
-            if cur in comp:
-                continue
-            comp.add(cur)
-            stack.extend(n for n in adj[cur] if n not in comp)
-        seen |= comp
-        groups.append({n for n in comp if n in LOAD_KW})
-    return groups
-
-
-def unit_capacity_kw(node: str, pv_factor: float = 1.0, diesel_factor: float = 1.0) -> float:
-    """Power the generator at `node` can deliver right now (0 if the bus has none)."""
-    if node not in GENERATORS:
-        return 0.0
-    _name, kind, rated = GENERATORS[node]
-    factor = pv_factor if kind == "pv" else diesel_factor if kind == "diesel" else 1.0
-    return float(rated) * float(factor)
-
-
-def group_capacity_kw(group: set[str], pv_factor: float = 1.0, diesel_factor: float = 1.0) -> float:
-    return sum(unit_capacity_kw(n, pv_factor, diesel_factor) for n in group)
 
 
 class SurrogateTwin:
@@ -125,87 +46,57 @@ class SurrogateTwin:
         self.tier_weights = dict(tier_weights or DEFAULT_TIER_WEIGHTS)
 
     def evaluate(self, action: dict, disturbance: Disturbance) -> TwinOutcome:
-        # Lines opened by the action itself (breaker commands) behave like trips.
-        opened = frozenset(
+        d = disturbance
+        demand = d.demand_kw or LOAD_KW
+        shed = shed_fractions(action)
+        opened = {
             str(b.get("edge_id"))
             for b in (action.get("breakers") or [])
             if not b.get("closed", True)
-        )
-        shed = shed_fractions(action)
+        }
 
-        # --- malformed commands: unknown bus / line -> M4 rejects the whole action ---
-        malformed: list[str] = []
-        for b in action.get("breakers") or []:
-            if str(b.get("edge_id")) not in LINE_BY_NAME:
-                malformed.append(str(b.get("edge_id")))
-        for node in shed:
-            if node not in LOAD_KW:
-                malformed.append(node)
-        for d in action.get("dispatch") or []:
-            if str(d.get("node_id")) not in GENERATORS:
-                malformed.append(str(d.get("node_id")))
+        malformed = [
+            str(b.get("edge_id"))
+            for b in (action.get("breakers") or [])
+            if str(b.get("edge_id")) not in LINE_BY_NAME
+        ]
+        malformed += [n for n in shed if n not in LOAD_KW]
+        malformed += [
+            str(c.get("node_id"))
+            for c in (action.get("dispatch") or [])
+            if str(c.get("node_id")) not in UNITS
+            or str(c.get("node_id")) in d.base_out
+            or UNITS[str(c.get("node_id"))].grid_forming
+        ]
         if malformed:
-            return TwinOutcome(
-                approved=False,
-                violating_buses=sorted(set(malformed)),
-                served_fraction=0.0,
-                energized=frozenset(),
-                source="surrogate",
-                detail={"malformed": sorted(set(malformed))},
-            )
+            bad = sorted(set(malformed))
+            return TwinOutcome(False, bad, 0.0, frozenset(), detail={"malformed": bad})
 
-        if disturbance.grid_lost:
-            return self._evaluate_islanded(shed, opened, disturbance)
-
-        live = energized_buses(disturbance.tripped_lines, opened)
-
+        out = d.base_out | d.units_out
         violating: list[str] = []
-        for node in NODES:
-            if node in live:
-                continue
-            incident_all_out = all(
-                (ln.name in disturbance.tripped_lines or ln.name in opened)
-                for ln in LINES
-                if node in (ln.bus1, ln.bus2)
-            )
-            residual_kw = LOAD_KW[node] * (1.0 - shed.get(node, 0.0))
-            has_gen = node in GENERATORS
-            floating_ok = incident_all_out and not has_gen and residual_kw <= _EPS
-            if not floating_ok:
-                violating.append(node)
-
-        served = priority_weighted_served(shed, live & set(NODES), self.tier_weights)
-        return TwinOutcome(
-            approved=not violating,
-            violating_buses=violating,
-            served_fraction=served,
-            energized=frozenset(live),
-            source="surrogate",
-        )
-
-    def _evaluate_islanded(self, shed, opened, d: Disturbance) -> TwinOutcome:
-        """Main supply lost: each group of buses survives only if its generation covers it."""
-        groups = connected_groups(d.tripped_lines, opened, grid_lost=True)
         live: set[str] = set()
-        violating: list[str] = []
-        shortfall_kw: dict[str, float] = {}
-        for group in groups:
-            cap = group_capacity_kw(group, d.pv_factor, d.diesel_factor)
-            demand = sum(LOAD_KW[n] * (1.0 - shed.get(n, 0.0)) for n in group)
-            key = "+".join(sorted(group))
-            if cap > _EPS and demand <= cap + _EPS:
-                live |= group  # supply covers demand
-            elif cap <= _EPS and demand <= _EPS and not any(n in GENERATORS for n in group):
-                continue  # nothing connected, nothing to power: not part of the solved circuit
-            else:
-                violating.extend(sorted(group))  # blackout: no source, or demand exceeds supply
-                shortfall_kw[key] = demand - cap
-        served = priority_weighted_served(shed, live, self.tier_weights)
+        short_kva: dict[str, float] = {}
+        for isl in ISLANDS:
+            left = {n: demand[n] * (1.0 - shed.get(n, 0.0)) for n in FEEDERS[isl]}
+            cap = capacity_kva(isl, out)
+            if d.lead_lost == isl:
+                cap -= sum(u.kva for u in UNITS.values() if u.island == isl and u.grid_forming)
+            need = sum(left.values()) / POWER_FACTOR
+            if need > cap + _EPS:
+                violating += list(FEEDERS[isl])
+                short_kva[isl] = need - cap
+                continue
+            for n in FEEDERS[isl]:
+                if FEED_LINE[n] not in d.tripped_lines | opened:
+                    live.add(n)
+                elif left[n] > _EPS:
+                    violating.append(n)
+
+        served = priority_weighted_served(shed, live, self.tier_weights, demand)
         return TwinOutcome(
             approved=not violating,
-            violating_buses=violating,
+            violating_buses=[n for n in NODES if n in violating],
             served_fraction=served,
             energized=frozenset(live),
-            source="surrogate",
-            detail={"mode": "islanded", "shortfall_kw": shortfall_kw},
+            detail={"short_kva": short_kva},
         )

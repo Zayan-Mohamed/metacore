@@ -392,7 +392,7 @@ export default function GatingRoute() {
                 <span className="mono gating__badge">m3-out/0.1</span>
               </div>
               <p className="gating__subtitle">
-                Three steps: <b>Train</b> the chooser, <b>Generate</b> one situation (the 15 numbers
+                Three steps: <b>Train</b> the chooser, <b>Generate</b> one situation (the 22 numbers
                 the gate sees, including M2’s u), then <b>Process</b> to get the action plan.{" "}
                 <Link to="/cyclone">Set your own cyclone and test the PPO gate →</Link>
               </p>
@@ -469,7 +469,7 @@ export default function GatingRoute() {
           <div className="gating__empty">
             {status === "running"
               ? "Training the chooser — Generate and Process unlock after this finishes."
-              : "Train the gate first. Then Generate a situation (you will see the 15 inputs, including u). Then Process to get the plan."}
+              : "Train the gate first. Then Generate a situation (you will see the 22 inputs, including u). Then Process to get the plan."}
           </div>
         )}
 

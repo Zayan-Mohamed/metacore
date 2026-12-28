@@ -1,6 +1,6 @@
 # Module 3 on the live system: what has to change (for Saabir)
 
-**Status:** open · **Owner:** Saabir (M3) · **Raised by:** Zayan (M1), 24 Oct 2026
+**Status:** done on branch `m3/gate-policy`, not merged; see docs/module3.md section 31 · **Owner:** Saabir (M3) · **Raised by:** Zayan (M1), 24 Oct 2026
 
 The live pipeline (ADR 0006, `services/orchestrator/app/pipeline.py`) runs M1 → M2 → M4 every
 hour on today's weather and shows it in the control room. M3 is shown as **not connected**.

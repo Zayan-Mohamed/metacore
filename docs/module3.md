@@ -1520,3 +1520,137 @@ A five-minute story that matches the evidence:
   weighting, not measurements (§27.5).
 * **"Does it work on the real firewall?"** Yes for storms without a lost main supply (§30.2); the
   shortage scenario waits on M4 (§24).
+
+## 31. Module 3 on the live system (northern-islands-v1), 27 December 2026
+
+§§1–30 describe the gate on the retired `delft-3island` network. Those numbers reproduce from commit
+`871f140`; the code now on this branch cannot load those 15-input checkpoints.
+
+### 31.1 What runs
+
+`M1 → M2 → M3 → M4`, every hour. `module3.serve.live.decide(m1, m2, previous)` returns a plan and a
+GatingDecision; `services/orchestrator/app/m3_runner.py` runs it in its own process. Module 4 checks
+the plan for the current hour, beside the unchanged "no action" check of every hour. The plan, the
+decision, the gate's memory and M4's verdict are stored in the `gating` table and shown in the
+control room. Nothing is switched: there is no path from this system to any equipment.
+
+The gate's memory and System 2 budget travel in `previous`. They restart after 80 hours, after a gap
+of more than 6 hours, and when the gate file changes. Re-running an hour does not advance them.
+
+### 31.2 What the gate sees
+
+22 inputs (`module3/situation.py`), built by the same code in training and live. The three SCADA
+inputs (tripped lines, generation available, lead genset lost) have **no live source**: they are -1,
+with `scada_present` = 0, and `decide` lists them in `missing_inputs`.
+
+### 31.3 Changes of design, and why
+
+| change | reason |
+|---|---|
+| The previous reward is no longer fed back to the GRU (`policy.feedback: false`) | it cannot be observed on the live grid. So no claim of RL²-style adaptation is made for this gate; its memory holds only past observations |
+| System 2 never closes a tie or re-routes power | the four islands are separate radial grids; there is nothing to re-route. The proposal's "survival-path dispatch" reduces here to starting standby units and shedding |
+| `expected_survival_benefit` is `null` live | nothing estimates it from live inputs; 0 would be a made-up number |
+| The storm generator overlays the real 2024–25 weather and demand | the old mock streams described another grid |
+
+**Not changed:** load cuts and line switching stay part of the plan. Making them advice only has been
+*proposed*; it is not adopted, and the project proposal stays the direction until the panel's comments
+arrive. (Today the whole plan is advisory in effect, only because no actuator exists.)
+
+### 31.4 Results
+
+Simulated storms, surrogate grid twin, 100 storms per column, identical for every policy. `gate` is
+mean ± std of five seeds. Return per 80-hour storm; higher is better.
+
+**Live conditions (no SCADA)**
+
+| policy | random | burevi_like | ditwah_like | ditwah_2025 |
+|---|---|---|---|---|
+| always System 1 | **-13.96** | **-8.13** | **-28.90** | -26.14 |
+| always System 2 | -16.07 | -9.88 | -31.32 | -27.07 |
+| u > 0.40 | -15.70 | -9.64 | -30.86 | -27.37 |
+| M2 trigger | -14.80 | -8.91 | -29.85 | -26.42 |
+| wind ≥ 40 km/h | -15.17 | -9.08 | -30.25 | -26.89 |
+| hindsight ceiling | -13.87 | -7.97 | -28.87 | **-24.33** |
+| **gate** | -14.79 ± 1.11 | -8.84 ± 0.97 | -29.89 ± 1.33 | -26.47 ± 0.32 |
+
+**The gate does not beat "always System 1" on the live grid.** Two seeds learned exactly that rule
+(including seed 0, the deployed one, fixed before any result was seen); one nearly did; two use
+System 2 about half the time and score worse. **The deployed gate therefore never chose System 2 in
+any test storm.** The reason is in the grid, not the training: without SCADA, System 2 cannot know what
+is broken, and demand is so far below capacity that its precautions cost served load and prevent
+almost nothing.
+
+*Sensitivity:* System 1's preventive shedding (on M1's vulnerability index) has no modelled benefit, so
+it could have flattered System 2. With it switched off (`--no-s1-shed`), always System 1 improves
+(random -12.86) and stays ahead of always System 2 (-15.81). The conclusion does not depend on it.
+
+*Lead genset lost in 60% of storms* (same gate): every number moves by less than 0.1. Only
+Eluvaitivu can go short that way, and only with its hybrid plant down.
+
+**What-if: the islands had SCADA** (a separately trained gate)
+
+| policy | random | burevi_like | ditwah_like | ditwah_2025 |
+|---|---|---|---|---|
+| always System 1 | -13.96 | -8.13 | -28.90 | -26.14 |
+| always System 2 | -1.11 | 2.38 | -18.51 | -8.90 |
+| u > 0.40 | 10.71 | 15.47 | -0.60 | -5.99 |
+| visible outage and wind ≥ 40 | 9.07 | 14.81 | -3.98 | **15.33** |
+| hindsight ceiling | 26.05 | 29.19 | 24.51 | 8.93 |
+| **gate** | **26.53 ± 3.89** | **27.50 ± 3.52** | **24.69 ± 4.64** | 13.42 ± 8.68 |
+
+With telemetry the gate clearly beats the simple rules on synthetic storms, but **not** on the recorded
+Ditwah weather, where the outage rule scores higher and the seeds vary widely. (The "hindsight ceiling"
+is greedy per hour, so a gate or rule can exceed it.) This says what sensing would be worth; it is not
+a result about the live system.
+
+**Surrogate against the real M4** (300 random cases): verdicts agree on 85.7%. All disagreements come
+from the M4 defect below; on the 235 cases it cannot affect, verdict and violating buses agree on all.
+
+### 31.5 A defect in Module 4 (not fixed here; Module 4 is not M3's code)
+
+If an open line leaves part of the grid with **no load** (a fully shed feeder, or the hybrid plant),
+`/api/module4/verify` reports every bus healthy and **approves**, even while another feeder is cut off
+with load on it. Plain and certified modes. Reproduce (hour `2025-03-10T19:00`):
+
+| open lines | shed | verdict |
+|---|---|---|
+| `NAI_PS_F2` | — | REJECT (NAI_F2 at 0.0 pu) |
+| `NAI_PS_F2`, `ELU_HYB_F1` | — | **APPROVE** (NAI_F2 reported 1.0 pu) |
+| `NAI_PS_F2`, `ANA_PS_F1` | ANA_F1 100% | **APPROVE** |
+
+A likely cause, not verified: the OpenDSS solve fails on the floating bus, keeps the previous
+voltages and still reports convergence. The live path is not exposed today (M1's snapshots open no
+lines and M3 commands no breakers), but any what-if with two outages is.
+
+### 31.6 Observations about the inputs
+
+* On the calm real hours run, M2's quality-adjusted `u` reached 1.00 on one island bus with no trigger.
+  `epistemic_at_decision` is therefore often near 1 and is a poor signal on its own.
+* The line-damage, standby-loss and comms-loss rates are assumptions; no damage record exists. A
+  permanently tripped feeder dominates the score and no live policy can see or fix it, which is why
+  differences between policies are small.
+
+### 31.7 Tested, not tested, reproducible
+
+**Tested:** unit tests for the grid facts (against the pin and the `.dss`), observation, both control
+paths, surrogate, storms, `decide`, the orchestrator stage and the gateway reply; two consecutive real
+hours end to end on live Open-Meteo weather (both System 1, no action, M4 APPROVE, memory carried);
+surrogate against M4.
+
+**Not tested:** any real storm (all damage is simulated, and both real hours were calm); a System 2
+plan on a real hour; the control-room screen in a browser and its TypeScript build (no dashboard
+dependencies were installed here); the hourly loop over many hours; the Cyclone lab page;
+`live_check.py`, `tune_gate.py`, `profile_latency.py`, `memory_test.py`, `trials_test.py` and
+`stability_sweep.py` against the new grid.
+
+**Reproducible** from tracked files (checkpoints and `m2_bank_islands.json`):
+
+```
+python scripts/compare_live_gate.py                              # both result tables
+python scripts/compare_live_gate.py --no-s1-shed --worlds main   # sensitivity
+python scripts/validate_surrogate.py --n 300 --seed 0            # needs the gateway
+```
+
+`train_live_gate.py` is seeded but a second training run was not made to confirm identical weights.
+`build_m2_bank.py` needs a locally built `edl_real.onnx`, which differs slightly between builds, so a
+rebuilt bank may not match byte for byte. The real-hour run depends on that day's weather.

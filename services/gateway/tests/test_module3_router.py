@@ -32,6 +32,8 @@ def test_module3_run_returns_result_shape() -> None:
         "always_s1",
         "always_s2",
         "threshold",
+        "m2_trigger",
+        "weather_rule",
         "breaker_rule",
         "oracle",
         "trained_policy",
@@ -56,8 +58,8 @@ def test_module3_run_returns_result_shape() -> None:
     gen = client.post("/api/module3/generate")
     assert gen.status_code == 200, gen.text
     obs = gen.json()["observation"]
-    assert len(obs) == 15
-    assert obs[0]["name"] == "epistemic_uncertainty"
+    assert len(obs) == 22
+    assert obs[0]["name"] == "epistemic_uncertainty_max"
 
     proc = client.post("/api/module3/process")
     assert proc.status_code == 200, proc.text

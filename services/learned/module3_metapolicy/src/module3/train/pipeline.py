@@ -148,7 +148,7 @@ def _report(agg: dict, n_seeds: int, live: dict | None, arch: str) -> str:
             f"## {title}",
             "",
             "| policy | return | served | reject rate | S2 rate | delib. cost "
-            "| S2 rate if feeder out | S2 rate if grid intact |",
+            "| S2 rate if damaged | S2 rate if intact |",
             "|---|---|---|---|---|---|---|---|",
         ]
         for pol in POLICIES:

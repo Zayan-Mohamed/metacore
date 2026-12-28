@@ -13,7 +13,7 @@ greedy rule, on the final-report storms:
 "Flips" = System 1 <-> System 2 switches per storm: a chattering gate is hard to trust and a
 real controller would wear out the hand-over.
 
-    python scripts/tune_gate.py --ckpt artifacts/pipeline/final_islanded
+    python scripts/tune_gate.py --ckpt artifacts/pipeline/live_islands
 """
 
 from __future__ import annotations
@@ -51,13 +51,10 @@ def run_seed(args: tuple) -> dict:
 
     torch.set_num_threads(1)
     from module3.env.cyclone_env import CycloneGatingEnv
-    from module3.policy.recurrent_gate import RecurrentGate
+    from module3.serve.storm import load_gate
     from module3.train.evaluate import GateTuning, evaluate_policy
 
-    blob = torch.load(Path(ckpt_dir) / f"gate_seed{seed}.pt", weights_only=False)
-    cfg = blob["config"]
-    model = RecurrentGate(hidden=blob["hidden"], arch=blob["arch"]).eval()
-    model.load_state_dict(blob["state_dict"])
+    model, cfg = load_gate(Path(ckpt_dir), seed)
     env = CycloneGatingEnv(cfg, rng=np.random.default_rng(10_000 + seed))
     thr = float(cfg["eval"]["threshold_u"])
 
@@ -94,7 +91,7 @@ def run_seed(args: tuple) -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--ckpt", default=str(ROOT / "artifacts" / "pipeline" / "final_islanded"))
+    ap.add_argument("--ckpt", default=str(ROOT / "artifacts" / "pipeline" / "live_islands"))
     ap.add_argument("--seeds", type=int, nargs="*", default=[0, 1, 2, 3, 4])
     ap.add_argument("--n-val", type=int, default=60)
     ap.add_argument("--n-test", type=int, default=40)

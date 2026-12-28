@@ -4,7 +4,7 @@ Train lives in `serve/demo.py` (it saves `gate_seed0.pt` into artifacts/dashboar
 commands are the buttons after that: "Generate situation" and "Process gate".
 
 Generate draws a random cyclone, plays the saved gate through it up to a random step, and shows the
-15 numbers the gate sees there. Process replays the same storm to the same step (the storm is fixed
+numbers the gate sees there. Process replays the same storm to the same step (the storm is fixed
 by its seed, so this is exact), lets the gate decide, and runs the chosen control path on the grid
 twin. Replaying matters: the gate has a memory and a System 2 budget, so what it sees at step t
 depends on what it did before step t.
@@ -60,14 +60,13 @@ def gate_logits(model: RecurrentGate, obs, h, prev_action: int, prev_reward: flo
 
 def raw_view(env: CycloneGatingEnv, t: int) -> dict:
     """What the situation at step t looks like in plain terms (for the dashboard, not the gate)."""
-    ep, m2 = env._episode, env._m2[t]
+    ep, sit = env._episode, env._sit  # the env is standing at step t
     ctx = ep.context(t)
-    reason = str(m2.get("trigger_reason", "none"))
     return {
-        "epistemic_uncertainty": float(m2["epistemic_uncertainty"]),
-        "trigger_reason": reason,
-        "observed_fraction": float(m2.get("observed_fraction", 1.0)),
-        "competence_drop": bool(m2.get("competence_drop", reason != "none")),
+        "epistemic_uncertainty": sit.u_max,
+        "trigger_reason": sit.trigger_reason,
+        "observed_fraction": sit.observed_fraction,
+        "competence_drop": sit.trigger_reason != "none",
         "severity": ctx["severity"],
         "max_node_vulnerability": float(ctx["max_node_vulnerability"]),
         "top_at_risk_nodes": list(ctx["top_at_risk_nodes"]),

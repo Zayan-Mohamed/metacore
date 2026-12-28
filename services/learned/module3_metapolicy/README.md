@@ -17,18 +17,26 @@ Package: `src/module3/` (installed as `module3`). Everything is driven by `pipel
 
 | Folder | What lives there |
 |---|---|
-| `scenario/` | wind-driven cyclone generator (`cyclone.py`), M2 stream replay + jitter (`m2_stream.py`) |
-| `env/` | `CycloneGatingEnv` — Gymnasium env, **15-d observation**, `Discrete(2)` action; `reward.py` |
+| `situation.py` | one live hour read from M1 + M2 messages, and the observation; used by training and live |
+| `scenario/` | storms on the real 2024-25 record (`record.py`, `cyclone.py`), M2's real-head outputs (`m2_bank.py`) |
+| `env/` | `CycloneGatingEnv` — Gymnasium env, **22-d observation**, `Discrete(2)` action; `reward.py` |
 | `control/` | System 1 (`reactive.py`), System 2 (`planner.py`), node tiers (`priority.py`) |
 | `twin/` | grid twin that judges a plan: `SurrogateTwin` (fast, training) and `LiveM4Twin` (real M4 over HTTP, final test) |
 | `policy/` | `RecurrentGate` (GRU) |
 | `train/` | `ppo.py`, `warmstart.py`, `evaluate.py` (baselines), `pipeline.py` (seeds → train → test → report) |
-| `serve/` | `demo.py` / `step.py` (dashboard `/gating`), `storm.py` (dashboard `/cyclone`), `guard.py` |
+| `serve/` | `live.py` (`decide`, called by the orchestrator), `demo.py` / `step.py` (dashboard `/gating`), `storm.py` (dashboard `/cyclone`), `guard.py` |
 | `scripts/` | `demo_run.py`, `step_run.py`, `storm_run.py` (called by the gateway) and the experiment scripts |
 
-Observation: slots 0–11 are M2 / M1 / budget (`u`, `trigger_reason`, state class, severity,
-time-to-hazard, budget left, observed fraction, …); 12–14 are SCADA (`tripped_visible`,
-`gen_available_visible`, `grid_lost_visible`).
+The grid is `northern-islands-v1` (four islands, feeder groups `NAI_F1` … `ELU_F2`), read from the
+pin in `packages/contracts`. Observation fields are listed in `situation.py`. Slots 12–14 are SCADA
+readings the islands do not have: live they are -1 with `scada_present` = 0 (missing, not zero).
+Live results and what they do and do not show: `../../../docs/module3.md`, section 31.
+
+```
+python scripts/build_m2_bank.py       # M2's real head on simulated hours (needs edl_real.onnx)
+python scripts/train_live_gate.py     # five seeds in each of four worlds
+python scripts/compare_live_gate.py   # gate vs simple rules -> artifacts/pipeline/live_islands/
+```
 
 Reward per step: `w_serve·served − w_viol·violating_fraction − deliberation_cost(S2) − w_latency·lat/budget`.
 The latency values (2 / 18) are cost weights, not measurements.

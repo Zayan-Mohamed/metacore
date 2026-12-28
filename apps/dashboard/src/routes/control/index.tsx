@@ -118,7 +118,7 @@ function buildAlerts(d: LiveLatest): Alert[] {
       if (s.level === "alert") out.push({ level: "alert", island: isl,
         title: `${ISLAND_NAME[isl]} grid outside its limits at ${hhmm(g.hour)}`,
         meaning: `With the forecast load and no control action, lowest voltage ${volts(s.vmin)}, busiest feeder ${s.busiest?.loading_pct?.toFixed(0)}%, station ${Math.round(s.cap * 100)}% loaded.`,
-        next: "Module 3 would propose an action (shed load, start a standby genset); it is not connected yet." });
+        next: "See Module 3's plan for this hour below. It is advice: nothing is switched automatically." });
     }
   }
   for (const n of m1.nodes) {
@@ -143,7 +143,7 @@ function buildAlerts(d: LiveLatest): Alert[] {
     out.push({ level: "watch", island: isl,
       title: `Module 2 is not confident about ${ISLAND_NAME[isl] ?? isl} ${asset({ asset: a }).toLowerCase()}`,
       meaning: `For ${hours} hours in a row, ${why}.`,
-      next: "In the full system this sends the decision to Module 3's slow, careful path. Until Module 3 is connected it is a flag for a human." });
+      next: "In the full system this sends the decision to Module 3's slow, careful path. Module 3 reads this when it chooses between its two paths." });
   }
   const latest = d.ledger?.latest_month ?? m1.ledger_latest_month ?? "2025-12";
   for (const f of d.ledger?.recent_files ?? []) {
@@ -158,8 +158,8 @@ function buildAlerts(d: LiveLatest): Alert[] {
   if (m1.fragility_carried_forward) out.push({ level: "ok", title: `Ledger data ends in ${latest}`,
     meaning: `Load for months after ${latest} uses the same month of the latest year CEB recorded, shaped by today's temperature. Asset fragility uses ${latest}, the last month available.`,
     next: "Save a newer CEB workbook into the ledger inbox (~/.metacore/ledger-inbox); the next hourly run checks it and uses it automatically." });
-  if (!d.module3.connected) out.push({ level: "ok", title: "Module 3 (decision) not connected",
-    meaning: "The grid check below assumes no control action is taken.", next: `Owner: ${d.module3.owner}.` });
+  if (!d.module3.connected) out.push({ level: "ok", title: "Module 3 (decision) did not run",
+    meaning: d.module3.reason, next: `Owner: ${d.module3.owner}.` });
   return out;
 }
 
@@ -225,7 +225,9 @@ export default function ControlRoute() {
     { t: d.weather_fetch.fetched_at, ms: d.run.stage_ms.fetch, text: `Fetched today's weather for the four islands from Open-Meteo (${d.weather_fetch.model}): the last 2 days and the next 2.` },
     { ms: d.run.stage_ms.module1, text: `Module 1 built each island's inputs and forecast ${m1.nodes.length} assets for ${hhmm(m1.horizon_hours[0])}–${hhmm(m1.horizon_hours[m1.horizon_hours.length - 1])}. ${m1.above_tau_t1.length} above the alert level in the first hour.` },
     { ms: d.run.stage_ms.module2, text: d.module2 ? `Module 2 checked how far to trust each asset's state: ${d.module2.nodes.filter((n) => n.competence_drop).length} not trusted.` : "Module 2 did not run." },
-    { ms: undefined, text: "Module 3 skipped: not connected to the live grid yet.", muted: true },
+    d.module3.connected && d.module3.plan
+      ? { ms: d.run.stage_ms.module3, text: `Module 3 chose ${d.module3.plan.origin === "SYSTEM2" ? "System 2 (look-ahead)" : "System 1 (quick rule)"}; Module 4 judged the plan ${d.module3.grid_check ? d.module3.grid_check.decision.replace("DECISION_", "") : "not at all"}.` }
+      : { ms: undefined, text: "Module 3 did not decide in this run.", muted: true },
     { ms: d.run.stage_ms.module4, text: d.module4.length ? `Module 4 solved all four island grids for ${d.module4.length} hours with no control action: ${d.module4.every((g) => g.decision === "DECISION_APPROVE") ? "every hour within limits" : "see the grid check"} (risk tested on 688 futures per hour).` : "Module 4 did not run." },
     { ms: d.run.stage_ms.scoring, text: `Scored ${d.run.stage_ms.scored ?? 0} earlier forecasts whose hour has now arrived.` },
   ];
@@ -426,9 +428,23 @@ export default function ControlRoute() {
 
           <section className="cr__card">
             <h2 className="cr__title3">What should we do? <span className="cr__module">Module 3</span></h2>
-            <span className="cr__pill cr__pill--watch">! Not connected</span>
-            <p className="cr__secondary">{d.module3.reason}</p>
-            <p className="cr__footnote">Owner: {d.module3.owner}. Until it is connected, the grid check assumes no action is taken.</p>
+            {d.module3.connected && d.module3.plan ? (
+              <>
+                <span className="cr__pill">{d.module3.plan.origin === "SYSTEM2" ? "System 2: look ahead" : "System 1: quick rule"}</span>
+                <p className="cr__secondary">
+                  {d.module3.plan.load_shed.length === 0 && d.module3.plan.dispatch.length === 0
+                    ? "No action proposed for this hour."
+                    : [...d.module3.plan.load_shed.map((c) => `shed ${Math.round(c.shed_fraction * 100)}% of ${c.node_id}`),
+                       ...d.module3.plan.dispatch.map((c) => `run ${c.node_id} at ${c.p_kw} kW`)].join(", ")}
+                </p>
+                <p className="cr__footnote">{d.module3.plan.rationale}. Module 4 on this plan: {d.module3.grid_check?.decision.replace("DECISION_", "") ?? "not checked"}. Advice only: nothing is switched. The islands send no SCADA readings, so Module 3 cannot see tripped lines or lost gensets.</p>
+              </>
+            ) : (
+              <>
+                <span className="cr__pill cr__pill--watch">! No decision</span>
+                <p className="cr__secondary">{d.module3.reason}</p>
+              </>
+            )}
           </section>
         </div>
 

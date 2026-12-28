@@ -18,7 +18,8 @@ from module3.policy.recurrent_gate import RecurrentGate, build_inputs
 from module3.scenario.cyclone import PROFILES, CycloneParams, sample_params
 from module3.train.evaluate import BASELINES, _baseline_action
 
-DEFAULT_CKPT_DIR = Path(__file__).resolve().parents[3] / "artifacts" / "pipeline" / "final_islanded"
+CONFIG_PATH = Path(__file__).resolve().parents[3] / "pipeline.yaml"
+DEFAULT_CKPT_DIR = Path(__file__).resolve().parents[3] / "artifacts" / "pipeline" / "live_islands"
 
 # the knobs the page exposes, with the range each one is allowed to take
 PARAM_RANGES: dict[str, tuple[float, float]] = {
@@ -67,16 +68,23 @@ def build_params(spec: dict) -> CycloneParams:
     return replace(CycloneParams(name="custom"), **clean)
 
 
-def load_gate(ckpt_dir: Path, gate_seed: int) -> tuple[RecurrentGate, dict]:
-    path = Path(ckpt_dir) / f"gate_seed{gate_seed}.pt"
+def load_gate_file(path: Path) -> tuple[RecurrentGate, dict]:
+    path = Path(path)
     if not path.is_file():
         raise StormInputError(
             f"no trained gate at {path} - the checkpoints are not in git; run the pipeline first"
         )
     blob = torch.load(path, weights_only=False, map_location="cpu")
-    model = RecurrentGate(hidden=blob["hidden"], arch=blob["arch"]).eval()
+    model = RecurrentGate(
+        hidden=blob["hidden"], arch=blob["arch"],
+        feedback=bool(blob["config"]["policy"].get("feedback", True)),
+    ).eval()
     model.load_state_dict(blob["state_dict"])
     return model, blob["config"]
+
+
+def load_gate(ckpt_dir: Path, gate_seed: int) -> tuple[RecurrentGate, dict]:
+    return load_gate_file(Path(ckpt_dir) / f"gate_seed{gate_seed}.pt")
 
 
 def _plan_view(plan: dict) -> dict:
@@ -107,7 +115,7 @@ def _play(env: CycloneGatingEnv, params, seed: int, policy: str, model, thr_u: f
     obs, _ = env.reset(seed=seed, options={"cyclone": params})
     ep = env._episode
     h = model.initial_state(1) if policy == "gate" else None
-    prev_a, prev_r, truth = 0, 0.0, 0
+    prev_a, prev_r = 0, 0.0
     steps, ret, served = [], 0.0, 0.0
     done = False
     while not done:
@@ -125,11 +133,10 @@ def _play(env: CycloneGatingEnv, params, seed: int, policy: str, model, thr_u: f
             p2 = float(torch.softmax(logits[0, 0], dim=-1)[1])
             action = int(torch.argmax(logits[0, 0]).item())
         else:
-            action = _baseline_action(policy, obs, truth, thr_u)
-        seen = [round(float(v), 3) for v in obs]  # the 15 inputs the gate saw at this step
+            action = _baseline_action(policy, obs, env, thr_u)
+        seen = [round(float(v), 3) for v in obs]  # what the gate saw at this step
         obs, r, _, done, info = env.step(action)
         prev_a, prev_r = info["effective_action"], float(r)
-        truth = info["n_tripped_truth"] + int(info["grid_lost_truth"])
         ret += r
         served += info["served_fraction"]
         steps.append(
@@ -195,8 +202,8 @@ def simulate_storm(spec: dict) -> dict:
         "gate": gate_run,
         "baselines": {k: {m: v for m, v in r.items() if m != "steps"} for k, r in runs.items()},
         "notes": [
-            "Same storm for every policy; the gate sees the full 15-number observation.",
-            "breaker_rule and oracle are references, not deployable policies "
-            "(oracle reads the true damage).",
+            f"Same storm for every policy; the gate sees the {len(OBS_FIELDS)}-number observation.",
+            "The islands have no SCADA, so breaker_rule never escalates; oracle reads the "
+            "true damage and is not deployable.",
         ],
     }

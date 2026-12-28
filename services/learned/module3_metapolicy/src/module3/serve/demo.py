@@ -23,7 +23,7 @@ from module3.train.evaluate import BASELINES, evaluate_policy
 from module3.train.pipeline import train_seed
 
 TASKS_PER_UPDATE = 8
-WARM_START = {"teacher": "breaker_rule", "tasks": 32, "epochs": 20}
+WARM_START = {"teacher": "weather_rule", "tasks": 32, "epochs": 20}
 
 
 def build_config(base: dict, req: dict) -> dict:
@@ -150,8 +150,8 @@ def run_demo(cfg: dict, state_dir: Path, log=lambda *_: None) -> dict:
         "decisions": records,
         "decision_context": context,
         "notes": [
-            "A short demonstration run: one gate, PPO, warm-started from the breaker rule.",
-            "breaker_rule and oracle are references; the oracle reads the true damage.",
+            "A short demonstration run: one gate, PPO, warm-started from the weather rule.",
+            "No SCADA here, so breaker_rule never escalates; the oracle reads the true damage.",
             "Scored on the surrogate grid twin, not the real M4.",
         ],
     }
