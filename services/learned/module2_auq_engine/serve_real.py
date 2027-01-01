@@ -1,26 +1,11 @@
-"""Serve the real-distribution EDL head. Deliberately lean, and deliberately separate.
+"""Serve the real-data EDL head.
 
-    python serve_real.py --state-json -        # one contract state in, one JSON object out
-    python serve_real.py --warm                # prime the ONNX session, print readiness
+    python serve_real.py --state-json -
+    python serve_real.py --warm
 
-Why this is its own entry point rather than a branch inside infer_one.py:
-
-* **Cost.** infer_one.py imports torch and trains a baseline fixture on first use -- 13.6 s
-  cold, 3.1 s warm. Nothing on the real path needs either: `infer.OnnxAUQ` is NumPy plus
-  onnxruntime, and the value threshold is calibrated at *train* time and carried in
-  edl_real.onnx.json. So this answers in well under a second, which is what makes the
-  head toggle usable live instead of a pause mid-demo.
-* **Blast radius.** The synthetic path is the guaranteed PP1 fallback. Keeping the real
-  head out of infer_one.py entirely means no edit to it can change what the fallback
-  returns -- the strongest version of "do not touch the synthetic path internals".
-
-WHICH HEAD PRODUCED A NUMBER IS PART OF THE ANSWER
---------------------------------------------------
-Every response carries `head`, `artifact` and, on this path, `label_disclosure`. The two
-heads are trained on different distributions against different targets and their numbers
-are not comparable -- a synthetic u of 0.05 and a real u of 0.05 do not mean the same
-thing. The field is not decoration; it is what stops the two being mistaken for one
-another on a slide.
+Kept apart from infer_one.py so it needs no torch (fast start) and cannot change the
+synthetic demo fallback. Every response names its `head`, because synthetic and real
+numbers are not comparable.
 """
 
 from __future__ import annotations
@@ -40,21 +25,14 @@ CARD_PATH = HERE / "edl_real.onnx.json"
 HEAD = "real"
 BUILD_COMMAND = "python train_real.py && python export_onnx.py --real"
 
-# One-shot scoring has no history, so the streaming debounce could never fire: with
-# config.yaml's hysteresis of 2, a single call leaves the trigger one step short of latching
-# and reports "none" even at u = 1.0. Applied in score_state, NOT in load_engine -- callers
-# that score consecutive hours through the returned engine must keep the configured 2, which
-# is the whole point of the debounce.
+# A one-shot call has no history, so with hysteresis 2 it could never fire. Set here only;
+# streaming callers of load_engine keep the configured value.
 ONESHOT_HYSTERESIS = 1
 LATENCY_REPEATS = 20
 
 
 class ArtifactMissing(FileNotFoundError):
-    """Raised when edl_real.onnx has not been built on this checkout.
-
-    It is git-ignored and derived, so this is an ordinary state on a fresh clone, not a
-    failure. The message carries the command that fixes it.
-    """
+    """edl_real.onnx is not built yet (normal on a fresh clone)."""
 
     def __init__(self, path: Path):
         super().__init__(
@@ -127,10 +105,8 @@ def score_state(features, quality_mask=None) -> dict:
         "class_names": card["architecture"].get("class_names", []),
         "latency_ms": best*1000.0,
         "first_call_ms": first_call_ms,
-        # Not available on this path, and deliberately not faked: the softmax and
-        # MC-Dropout baselines in infer_one.py are fitted on the SYNTHETIC distribution,
-        # so reporting them beside a real-head u would invite exactly the comparison this
-        # module exists to prevent. The real baseline comparison is in real_m1_metrics.json.
+        # No baselines here on purpose: they are fitted on synthetic data. The real comparison is
+        # in real_m1_metrics.json.
         "baselines": None,
         "backend": "onnx",
         "value_threshold": float(auq.value_threshold),

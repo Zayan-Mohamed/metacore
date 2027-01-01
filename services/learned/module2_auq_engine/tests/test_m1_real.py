@@ -1,10 +1,4 @@
-"""The real-M1 loader: contract shape, label provenance, and the leakage guards.
-
-The label here is discretised from M1's constructed vulnerability proxy, so most of what
-is worth pinning is *not* a number -- it is that the cuts come from the training split
-only, that the proxy's own history feature never reaches M2's inputs, and that the column
-mapping from M1's model features to the 28-feature contract is checked rather than assumed.
-"""
+"""The real-M1 loader: contract shape, label source and leakage guards."""
 
 import m1_real
 import numpy as np

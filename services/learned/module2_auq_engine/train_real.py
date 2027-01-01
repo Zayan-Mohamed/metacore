@@ -1,39 +1,14 @@
-"""Retrain the EDL head on M1's real state distribution, and validate it there.
+"""Retrain the EDL head on M1's real states and validate it there.
 
-    python train_real.py                 # full run -> real_m1_metrics.json
-    python train_real.py --quick         # smaller, for a smoke test
+    python train_real.py            # -> real_m1_metrics.json
+    python train_real.py --quick    # smoke test
 
-WHY THIS EXISTS
----------------
-The head trained on `synthetic_data` reads a real M1 row as fully out of distribution:
-u = u' = 1.0 with evidence = K. That was never a bug in the head. The normalisation card
-was fitted on synthetic draws where `voltage_pu` ~ 1.0 +/- 0.021, so a real offline row's
-0.0 lands at z = -48 sigma on that column alone, ~22 sigma RMS across the five electrical
-features, against an evidence regulariser trained to drive evidence to zero at 4 sigma.
-u = 1.0 was the correct answer to a row that far outside the fitted distribution.
+WHY: the synthetic normalisation card does not fit real rows, so they read as u = 1.0.
+Refitting the card is the fix.
 
-Refitting the card on the real distribution is the root fix, and it is the first thing
-this script does.
-
-WHAT IS MEASURED, AND WHERE
----------------------------
-Two evaluations, deliberately kept apart, because they answer different questions and
-only one of them has a real label:
-
-* **Classification on real hourly states** (accuracy, ECE, AURC). The label is
-  discretised from M1's constructed vulnerability proxy -- see m1_real.PROXY_DISCLOSURE.
-  These numbers state internal consistency with that proxy, not the prediction of real
-  asset failures.
-* **OOD detection** (AUROC, AUPR, FPR95) on the Eluvaitivu per-plant monthly ledger,
-  n = 1 episode / 3 decay plant-months. Deliberately NOT on hourly data: the hourly
-  aggregate attenuates the event 7.1x and its same-season control AUROC is 0.500. See
-  m1_real.OOD_DISCLOSURE.
-
-Both disclosures are written into real_m1_metrics.json alongside the numbers, so a table
-lifted out of it carries its own caveat.
-
-The synthetic path is untouched. run_demo.py, edl.onnx and the dashboard fallback all
-still describe the mock demo, which stays the guaranteed fallback.
+MEASURED: classification on hourly states, against a proxy label (not real failures); OOD
+detection only on the Eluvaitivu per-plant monthly case (n = 1 episode, 3 months). Both
+caveats are written into the metrics file. The synthetic path is untouched.
 """
 
 from __future__ import annotations
@@ -87,13 +62,10 @@ def _seed(seed: int) -> None:
 
 
 def fit_normalizer(xtr: np.ndarray) -> Normalizer:
-    """Refit the card on the real distribution -- the root fix for the saturation.
+    """Fit the card on real data.
 
-    One guard beyond a plain fit: `Normalizer` adds 1e-6 to every standard deviation, so
-    a column that is constant offline (each of the five electrical features is exactly
-    0.0) would get sd = 1e-6. That is harmless while the column stays 0, but the moment a
-    real SCADA value arrives it would be scaled to ~1e6 sigma and detonate the input. A
-    constant column carries no signal either way, so its scale is pinned to 1.
+    Constant columns (the electrical ones) get sd = 1, otherwise the first real SCADA value
+    would be scaled to about 1e6 sigma.
     """
     nz = Normalizer().fit(xtr)
     constant = xtr.std(0) < 1e-12
@@ -130,12 +102,7 @@ def train_edl_real(x, y, epochs, cfg, class_weight=None, seed=0):
 
 
 def classification_table(methods, xte, yte):
-    """Accuracy / ECE / AURC on the real test split, for each uncertainty mechanism.
-
-    No AUROC here: that needs an OOD label, and the hourly record does not carry one that
-    survives the 7.1x aggregation. Selective prediction (AURC) is the question that *can*
-    be asked of every method on this split -- does the score rank its own errors?
-    """
+    """Accuracy / ECE / AURC on the real test split. No AUROC: there is no OOD label here."""
     rows = []
     for name, score in methods:
         s, p = score(xte)
@@ -154,15 +121,9 @@ def classification_table(methods, xte, yte):
 
 
 def ood_case_study(epochs, seed=0):
-    """OOD detection at the one resolution where the real episode is visible.
+    """OOD detection on the one real episode, per-plant monthly (n = 1, 3 decay months).
 
-    Per-plant monthly, n = 1 episode / 3 decay plant-months. Same split and features as
-    eluvaitivu_decay.experiment_b, extended to score the two baselines alongside EDL so
-    the comparison is the same comparison the synthetic table makes.
-
-    The operating-class label here is constructed (the ledger records no safety class);
-    it only gives each head something to be evidential about, and the OOD label never
-    enters training.
+    The class label is constructed; the OOD label never enters training.
     """
     from eluvaitivu_decay import _operating_class
 
@@ -218,12 +179,9 @@ def ood_case_study(epochs, seed=0):
 
 
 def trigger_table(model, nz, states, cfg_trigger, train_u):
-    """The two axes, on real states. Value threshold calibrated on real training u.
+    """Both trigger axes on real states, threshold set on training u.
 
-    The sensing axis is exercised by degrading the MASK, never the values: a blackout
-    does not corrupt what was measured, it removes the claim that it was measured. Same
-    feature rows, fewer of them declared observed -- so any movement in u' is the sensing
-    axis and nothing else.
+    Sensing loss degrades only the mask, never the values.
     """
     vthr = float(np.quantile(train_u, 1.0 - cfg_trigger["value_false_alarm_rate"]))
     floor = cfg_trigger["observed_fraction_floor"]
@@ -350,10 +308,7 @@ def main() -> int:
     torch.save({
         "state_dict": edl_m.state_dict(),
         "mu": nz.mu, "sd": nz.sd,
-        # Calibrated here, not at serve time. Fitting it on demand would mean rebuilding
-        # M1's whole 17,544-hour record and re-scoring 400 calibration rows on the first
-        # request -- a cold start on the live toggle. It is a training-set property, so it
-        # belongs in the artifact next to mu/sd.
+        # Calibrated at train time so serving needs no cold-start rebuild of M1's record.
         "value_threshold": triggers["value_threshold_exact"],
         "value_false_alarm_rate": cfg["trigger"]["value_false_alarm_rate"],
         "observed_fraction_floor": cfg["trigger"]["observed_fraction_floor"],

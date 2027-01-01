@@ -32,19 +32,10 @@ def uncertainty(evidence):
 
 
 def uncertainty_quality(evidence, observed_fraction):
-    """Quality-aware epistemic uncertainty. Discounts total evidence by how much of the
-    state was actually OBSERVED, so interpolated/missing data raises u independently of
-    distribution shift:  u' = K / (sum(evidence) * observed_fraction + K).
+    """Quality-aware uncertainty: u' = K / (sum(evidence) * observed_fraction + K).
 
-    observed_fraction=1 -> plain u ; ->0 -> u->1. Accepts a float or a batch tensor.
-
-    The two axes are independent. A cyclone state has near-zero evidence, so u is ~1 at
-    any quality; an ordinary state with a comms blackout has plenty of evidence but little
-    of it observed, so u climbs anyway. Both are "the state I was handed is untrustworthy",
-    which is what M3 gates on -- but only the first is distribution shift.
-
-    observed_fraction is assumed to be in [0, 1]; QualityMask derives it as a ratio and
-    StateRepresentation validates the mask, so the invariant is enforced upstream.
+    observed_fraction=1 gives plain u; towards 0, u goes to 1. Missing data therefore raises
+    u independently of distribution shift. Accepts a float or a batch tensor in [0, 1].
     """
     K = evidence.shape[1]
     of = (observed_fraction if torch.is_tensor(observed_fraction)
@@ -66,14 +57,8 @@ def kl_to_uniform(alpha):
 def edl_mse_loss(evidence, y, epoch, kl_anneal_epochs, class_weight=None):
     """Bayes-risk MSE loss with annealed KL on misleading evidence.
 
-    `class_weight` is an optional per-class tensor, applied to each sample by its true
-    class. It exists for the real M1 distribution, where `critical` is ~5% of rows and an
-    unweighted loss buys most of its accuracy by never predicting it. Weights normalised
-    to mean 1 (see m1_real.class_weights) keep the loss on the same scale as the
-    unweighted one, so the KL annealing schedule needs no retuning.
-
-    Default None reproduces the unweighted loss exactly, which is what the synthetic
-    demo path uses.
+    `class_weight` (optional, mean 1) stops the rare `critical` class being ignored on real
+    data. None reproduces the unweighted loss exactly.
     """
     alpha, S = dirichlet(evidence)
     K = evidence.shape[1]

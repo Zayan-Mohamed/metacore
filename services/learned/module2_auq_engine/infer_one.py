@@ -1,32 +1,11 @@
-"""One-shot M2 scoring, in two forms: a real state vector, or two synthetic knobs.
+"""One-shot M2 scoring of a real state vector or two synthetic knobs.
 
-    # contract path -- one real M1 state, sensing fraction derived from its QualityMask
     python infer_one.py --state-json '{"features": [...28...], "quality_mask": [...28...]}'
-
-    # synthetic path -- the dashboard's novelty slider
     python infer_one.py --novelty 0.85 --observed-fraction 0.30
 
-This is the real engine, not a simulation. It reuses the module's own functions rather
-than reimplementing the maths:
-
-  synthetic_data.sample_states_id / sample_states_ood   the ID and OOD draws
-  infer.OnnxAUQ                                         the exported evidence graph
-  edl.EDLNet / baselines.train_edl                      torch fallback when onnxruntime
-                                                        is absent (the `onnx` extra)
-  edl.uncertainty / uncertainty_quality                 u = K/S and the quality discount
-  trigger.CompetenceDropTrigger                         the two-condition trigger + reason
-  baselines.score_softmax / score_mc_dropout            the comparison baselines
-
-On the contract path the sensing fraction f is **derived** from the QualityMask rather
-than accepted as a number, so a caller cannot claim a data quality its own mask does not
-support. On the synthetic path `novelty` interpolates the query state from an
-in-distribution exemplar toward an out-of-distribution (cyclone) one, so the slider sweeps
-a real path through feature space instead of a synthetic curve, and `observed_fraction` is
-taken as given because there is no mask behind a manufactured state.
-
-Everything is seeded from config.yaml, so the same two inputs always produce the same
-JSON. The fixture (normalisation, baseline models, calibrated value threshold) is trained
-once and cached in .dashboard_cache/ — the first call pays for it, later calls do not.
+On the real path f is derived from the QualityMask, never passed in. On the synthetic path
+`novelty` moves the state from normal toward cyclone. Seeded, and cached in
+.dashboard_cache/ after the first call.
 """
 from __future__ import annotations
 
@@ -150,11 +129,7 @@ def _restore_baselines(fixture: dict):
 
 
 class _TorchEngine:
-    """Fallback evidence source when the `onnx` extra is not installed.
-
-    Trains the same EDL head baselines.py trains, on the same seeded data, and applies the
-    fixture's normalisation. Cached alongside the fixture.
-    """
+    """Evidence source when the `onnx` extra is missing: the same head trained in torch."""
 
     backend = "torch"
 
@@ -222,16 +197,10 @@ def _make_engine(cfg: dict, fixture: dict):
 
 
 def _query_state(fixture: dict, novelty: float) -> np.ndarray:
-    """Walk from the in-distribution centre toward the cyclone regime.
+    """Walk from the normal centre toward the cyclone regime.
 
-    Measured in in-distribution standard deviations, not as a raw-space lerp between the
-    two centroids. The cyclone centroid sits ~20 sigma per feature away, so a plain lerp
-    puts the entire ID -> OOD transition inside the first 20% of the slider and leaves the
-    rest saturated at u = 1.
-
-    novelty = 1 lands at OOD_PROXY_SIGMA, the same spread baselines.py uses for the far-OOD
-    proxy the evidence regulariser is trained against — so the slider sweeps exactly the
-    range the model was regularised over.
+    Steps are in standard deviations; a plain lerp would saturate in the first 20%. novelty=1
+    is the same spread the regulariser was trained against.
     """
     mu, sd = fixture["normalizer_mu"], fixture["normalizer_sd"]
     id_std = (fixture["id_exemplar"] - mu) / sd
@@ -275,11 +244,7 @@ def _engine_and_threshold(cfg: dict):
 
 
 def _score_raw(cfg, fixture, engine, query_raw, f, of_floor, value_threshold) -> dict:
-    """Score one raw (un-normalised) 28-feature vector at sensing fraction `f`.
-
-    The single path both entry points funnel into, so the synthetic slider and a real M1
-    state cannot diverge in how u, u' or the trigger are computed.
-    """
+    """Score one raw 28-feature vector at sensing fraction `f`. Both entry points use it."""
     evidence = engine.evidence(query_raw)
     evidence_t = torch.as_tensor(evidence)
 
@@ -327,12 +292,7 @@ def _score_raw(cfg, fixture, engine, query_raw, f, of_floor, value_threshold) ->
 
 
 def score(novelty: float, observed_fraction: float) -> dict:
-    """The synthetic path: interpolate a query state from the novelty knob.
-
-    `observed_fraction` is taken as given here because there is no mask to derive it from
-    -- the state is manufactured. For a real M1 state use `score_state`, which derives the
-    sensing fraction from the QualityMask instead.
-    """
+    """The synthetic path. The state is made up, so `observed_fraction` is taken as given."""
     cfg = _load_config()
     _seed_everything(int(cfg["seed"]))
     fixture, engine, of_floor, value_threshold = _engine_and_threshold(cfg)
@@ -346,20 +306,11 @@ def score(novelty: float, observed_fraction: float) -> dict:
 
 
 def score_state(features, quality_mask=None) -> dict:
-    """The contract path: one real M1 state vector in, one scored M2 reading out.
+    """One real M1 state vector in, one scored M2 reading out.
 
-    `features` is the pinned 28-feature `node_features` row and `quality_mask` the matching
-    per-feature `Quality` flags. The sensing fraction is **derived** from the mask via
-    `QualityMask.from_per_feature`, not accepted as a number -- the contract documents
-    `observed_fraction` as a convenience over `per_feature`, so taking it as an input would
-    let a caller claim a quality the mask does not support.
-
-    This is the shape `/api/module1/assemble` already emits, so M1 -> M2 composes directly.
-
-    Never raises on bad input. `sanitize_state` repairs what it can, demoting unusable
-    features to QUALITY_MISSING so they lower f, and anything it had to repair forces the
-    trigger -- a state we cannot read is a state we cannot trust. `input_problems` says
-    what was wrong, so the page can show why it degraded rather than just that it did.
+    f is derived from `quality_mask` so a caller cannot claim more quality than it has. Never
+    raises: bad features become QUALITY_MISSING, the trigger is forced, and `input_problems`
+    says what was wrong.
     """
     cfg = _load_config()
     _seed_everything(int(cfg["seed"]))

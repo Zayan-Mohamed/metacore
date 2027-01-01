@@ -1,19 +1,6 @@
-"""Garbage in, maximum uncertainty out -- never an exception.
+"""Bad input gives maximum uncertainty, never an exception.
 
-A gate on a control loop must not raise. If M1 hands M2 a truncated vector, a NaN from a
-divide-by-zero upstream, or nothing at all, the honest reading is "I cannot see this
-state", which is what u' = 1 plus a fired trigger means. Raising instead pushes the
-decision onto a caller with no uncertainty machinery of its own, and at worst drops the
-control step -- the one outcome the module exists to prevent.
-
-Two layers, deliberately different:
-
-  sanitize.sanitize_state   repairs and reports            (the runtime path)
-  sanitize.validate_state   raises ValueError              (the HTTP/caller-bug path)
-
-The repair is not a special case bolted onto the maths: an unusable feature is an
-*unobserved* feature, so its quality flag becomes QUALITY_MISSING, f falls out of the mask
-as it always does, and u' = K/(f·Σe + K) does the rest.
+sanitize_state repairs and reports (runtime); validate_state raises (HTTP layer).
 """
 
 import numpy as np

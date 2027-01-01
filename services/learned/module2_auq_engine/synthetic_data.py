@@ -1,14 +1,6 @@
-"""Stand-in for Module 1's shared ID/OOD scenario library, so Module 2 can be
-built and evaluated BEFORE M1's real producer exists (see plan NFR4).
+"""Stand-in for M1's ID/OOD scenarios, built before M1's producer existed.
 
-Pinned to the real contract: the feature names, their order, the embedding width and
-the per-feature quality all come from `metacore_contracts.state_schema`, not from
-constants here. When M1 bumps the pin, this mock moves with it or the tests fail --
-which is the point. Replace sample_states_* with M1's producer and nothing downstream
-of `stack_features` changes.
-
-sample_id / sample_ood return bare arrays. The sample_states_* trio wraps the same
-draws in the real M1 -> M2 contract message.
+Feature names, order and quality come from the pinned contract.
 """
 import time
 
@@ -39,11 +31,8 @@ IDX = {name: feature_index(name) for name in FEATURES}
 ASSET_TYPES = ("is_bus", "is_pv", "is_wind", "is_bess", "is_diesel", "is_load")
 ASSET_MIX = (0.24, 0.14, 0.10, 0.10, 0.14, 0.28)
 
-# Quality is not hand-written: it is read off the pin. 12 QUALITY_OBSERVED (the temporal
-# and static-topology groups), 11 QUALITY_INTERPOLATED (resource, meteorology, demand)
-# and 5 QUALITY_MISSING (the electrical group -- no SCADA exists, ADR 0004). Nominal
-# observed_fraction is therefore 12/28 = 0.4286, and that is what the sensing floor in
-# config.yaml is calibrated against.
+# Quality is read from the contract: 12 observed, 11 interpolated, 5 missing, so nominal
+# f = 12/28 = 0.4286 (the sensing floor is set against this).
 FEATURE_QUALITY = {name: calibration_quality(name) for name in FEATURES}
 OBSERVED_FEATURES = tuple(f for f in FEATURES if FEATURE_QUALITY[f] == QUALITY_OBSERVED)
 NOMINAL_OBSERVED_FRACTION = len(OBSERVED_FEATURES)/D
@@ -181,15 +170,9 @@ BLACKOUT_RATE = 0.15
 
 
 def _blackout_mask(rng):
-    """Per-feature Quality with a modality lost.
+    """Per-feature Quality with a modality lost (temporal block first: 8/28 is under the floor).
 
-    The temporal block goes first: it is four of the twelve QUALITY_OBSERVED features and
-    losing it is the clean modality-loss case (12/28 -> 8/28 = 0.286, under the floor).
-    Some blackouts also take topology channels, which is the shallower case.
-
-    Note what is NOT done here: the feature *values* are left alone. A blackout must move
-    the sensing axis and nothing else, or blackout states drift value-OOD too and the two
-    axes stop being separable -- which is the whole point of testing them apart.
+    Values are left alone so a blackout moves only the sensing axis.
     """
     lost = set(TEMPORAL_FEATURES)
     extra = tuple(f for f in OBSERVED_FEATURES if f not in lost)
@@ -240,12 +223,7 @@ def _blackout_flags(n, rng, blackout_rate):
 
 
 def sample_states_id(n, rng, blackout_rate=BLACKOUT_RATE):
-    """n in-distribution states + their 3-class safety labels.
-
-    Mixed quality by default: most arrive at M1's nominal observed_fraction of 0.4286,
-    a minority with a modality missing. Pass blackout_rate=0.0 for a clean
-    nominal-quality population.
-    """
+    """n in-distribution states and their safety labels, a few with a modality missing."""
     x, y = sample_id(n, rng)
     flags = _blackout_flags(n, rng, blackout_rate)
     states = [_make_state(x[i], rng, SCENARIO_ID_ID, False, blackout=bool(flags[i]))
@@ -254,12 +232,7 @@ def sample_states_id(n, rng, blackout_rate=BLACKOUT_RATE):
 
 
 def sample_states_ood(n, rng, blackout_rate=0.0):
-    """n out-of-distribution (cyclone) states. Unlabelled, so the label slot is None.
-
-    Nominal quality by default, so the value axis is measured without the sensing axis
-    on top of it. Raise blackout_rate to build the compound case (a cyclone that also
-    takes the comms out), which is the one that should report reason "both".
-    """
+    """n cyclone states, unlabelled. Raise blackout_rate for the reason "both" case."""
     x = sample_ood(n, rng)
     flags = _blackout_flags(n, rng, blackout_rate)
     states = [_make_state(x[i], rng, SCENARIO_ID_OOD, True, blackout=bool(flags[i]))
@@ -268,12 +241,7 @@ def sample_states_ood(n, rng, blackout_rate=0.0):
 
 
 def sample_states_blackout(n, rng):
-    """n comms-blackout states: ordinary in-distribution VALUES, low observed_fraction.
-
-    The sensing axis on its own. These are not out of distribution -- nothing about the
-    grid is unusual, we just cannot see it -- so out_of_distribution stays False and a
-    value-only trigger is expected to miss them.
-    """
+    """n blackout states: normal values, low observed_fraction. Not out of distribution."""
     x, y = sample_id(n, rng)
     states = [_make_state(x[i], rng, SCENARIO_ID_ID, False, blackout=True) for i in range(n)]
     return states, y

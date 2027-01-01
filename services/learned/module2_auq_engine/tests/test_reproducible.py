@@ -1,12 +1,6 @@
 """Seeded training is bit-reproducible in-process.
 
-This is the cheap half of the reproducibility story and it passes on its own. The
-half that needed fixing was the dependency: the reported metrics drifted between
-environments because `torch>=2.4` floated, not because the seeding was wrong, so
-the torch minor version is now pinned in pyproject.toml and requirements.txt.
-
-Deliberately light -- 400 samples, 20 epochs -- because it trains twice and its job
-is to catch a seeding regression, not to produce a good model.
+Earlier drift came from a floating torch version, which is now pinned.
 """
 
 import numpy as np
@@ -52,10 +46,7 @@ def test_two_seeded_runs_agree():
 
 
 def test_two_seeded_runs_are_bit_identical():
-    """Stronger than allclose, and it holds today. If this starts failing while
-    test_two_seeded_runs_agree still passes, something nondeterministic crept into
-    the training path -- thread-count-dependent reductions are the usual cause, and
-    torch.set_num_threads(1) next to the seeding is the usual fix."""
+    """Exact equality. If only this fails, look for thread-dependent nondeterminism."""
     assert np.array_equal(_train_and_score(), _train_and_score())
 
 

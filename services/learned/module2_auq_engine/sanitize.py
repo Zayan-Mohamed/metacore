@@ -1,30 +1,9 @@
 """Make any input scoreable, and say what was wrong with it.
 
-A gate on a control loop must not raise. If M1 hands M2 a truncated vector, a NaN from a
-divide-by-zero upstream, or nothing at all, the honest answer is "I cannot see this state"
--- which is exactly what maximum uncertainty plus a fired trigger means. Throwing instead
-pushes the decision onto a caller that has no uncertainty machinery of its own, and in the
-worst case drops the step entirely, which is the one outcome the module exists to prevent.
-
-The degradation is not a special case bolted onto the maths. An unusable feature is an
-*unobserved* feature, so sanitising rewrites its quality flag to QUALITY_MISSING and lets
-the sensing axis do the work it already does:
-
-    f = observed / 28  ->  u' = K / (f·Σe + K)
-
-All 28 features unusable gives f = 0, hence u' = K/K = 1 and `observed_fraction` below any
-sensible floor, so the trigger fires on the sensing axis with no extra logic. Partial
-damage degrades proportionally rather than all at once.
-
-One case the arithmetic cannot cover: a vector of the wrong *width* is a contract
-violation, not a quality problem. Padding it keeps the module running, but the padded
-reading is not evidence about anything, so `Sanitized.contract_violation` is set and the
-caller must fire the trigger regardless of where f landed.
-
-`validate_state` is the strict counterpart, for callers that want the error -- the HTTP
-layer rejects a malformed request with a 422 rather than scoring it, because a caller bug
-should be visible as a caller bug. Graceful degradation is for the runtime path, where
-there is no one to show an error to.
+A control loop gate must not raise. A bad feature is marked QUALITY_MISSING, which lowers
+f and raises u'; all 28 bad gives u' = 1. A wrong-width vector is padded but flagged as a
+contract violation, and the caller must fire the trigger. `validate_state` is the strict
+version used by the HTTP layer.
 """
 
 from __future__ import annotations
@@ -41,10 +20,7 @@ from state_contract import (
 
 N_FEATURES = len(FEATURE_NAMES)
 
-# What a feature is replaced with once its flag is rewritten to QUALITY_MISSING. Zero is
-# the same filler M1 uses for its absent electrical block, and the value is inert either
-# way: a QUALITY_MISSING feature contributes nothing to f, which is what scales the
-# evidence. Not NaN -- that would propagate through the network into the evidence itself.
+# Filler for a missing feature. Zero, not NaN, which would spread into the evidence.
 FILLER = 0.0
 
 
@@ -61,10 +37,7 @@ class Sanitized:
     def ok(self) -> bool:
         """True only for a clean, full-width, finite vector with a valid mask.
 
-        Callers force the trigger on `not ok` rather than trusting f alone. A handful of
-        NaNs leaves f above the sensing floor, but an upstream divide-by-zero is still a
-        reason to escalate -- the floor is calibrated for lost modalities, not for
-        arithmetic that went wrong.
+        Callers fire the trigger on `not ok`: a few NaNs leave f above the floor.
         """
         return not self.problems
 
@@ -114,11 +87,7 @@ def _coerce_mask(quality_mask, n: int) -> tuple[list[str], list[str]]:
 
 
 def sanitize_state(features, quality_mask=None) -> Sanitized:
-    """Coerce any input into a scoreable 28-feature state, demoting what cannot be used.
-
-    Never raises. The returned `problems` list is empty exactly when the input was already
-    a clean, full-width, finite vector.
-    """
+    """Turn any input into a scoreable state. Never raises; `problems` is empty if clean."""
     arr, problems = _coerce(features)
     flags, mask_problems = _coerce_mask(quality_mask, N_FEATURES)
     problems += mask_problems

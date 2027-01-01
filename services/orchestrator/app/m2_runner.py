@@ -11,6 +11,9 @@ calibrated on the unadjusted value uncertainty. ``value_u`` is the number to com
 The trigger keeps Module 2's configured hysteresis (a drop must hold for two consecutive
 hours), so each node is scored as a two-hour stream: the previous hour, then this one.
 
+If the input carries ``storm`` (``storm_runner.py``'s answer for both hours), a storm is passed
+to Module 2 as its outside warning.
+
     python app/m2_runner.py < contract_state.json
 """
 
@@ -42,17 +45,21 @@ def main() -> int:
     class_names = card["architecture"].get("class_names", [])
     t0 = time.perf_counter()
     prev = dict(zip(payload["node_ids"], payload["node_features_prev"], strict=True))
+    storm = payload.get("storm") or []  # previous hour, then this one
+    alert_prev, alert_now = (h["storm"] for h in storm) if storm else (False, False)
     nodes = []
     for node_id, features in zip(payload["node_ids"], payload["node_features"], strict=True):
         auq.reset()
-        auq.score_state(prev[node_id], payload["quality_mask"])
-        out = auq.score_state(features, payload["quality_mask"])
+        auq.score_state(prev[node_id], payload["quality_mask"], external_alert=alert_prev)
+        out = auq.score_state(features, payload["quality_mask"], external_alert=alert_now)
         clean = sanitize_state(features, payload["quality_mask"])
         value_u = float(auq.uncertainty(auq.evidence(clean.features))[0])
         nodes.append({"node": node_id, "value_u": value_u, **asdict(out)})
     print(json.dumps({
         "head": "real", "artifact": serve_real.MODEL_PATH.name, "class_names": class_names,
         "value_threshold": float(auq.value_threshold), "hysteresis_h": auq.hysteresis,
+        "hazard_level": storm[1]["level"] if storm else None,
+        "storm_alert": alert_prev or alert_now,  # a warning is held one more hour
         "nodes": nodes,
         "latency_ms": round((time.perf_counter() - t0) * 1000, 2),
     }))

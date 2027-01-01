@@ -1,21 +1,11 @@
-"""Export the trained EDL head to ONNX, and verify the export against torch.
+"""Export the trained EDL head to ONNX and verify it against torch.
 
-    uv sync --package metacore-module2 --extra onnx    # or: pip install onnx onnxruntime onnxscript
+    uv sync --package metacore-module2 --extra onnx
     python export_onnx.py
 
-What goes in the graph is only the network: **evidence**. The uncertainty arithmetic
-(u = K/S), the observed_fraction discount and the trigger stay in Python, in infer.py.
-That is deliberate -- `observed_fraction` is a runtime input that arrives with each state
-from M1, and the trigger's thresholds are calibrated per deployment. Freezing either into
-the artifact would mean re-exporting to retune a threshold.
-
-Batch-1, fixed: the gate scores one state per control step. `dynamic_shapes` would give a
-batched artifact for offline evaluation; the fixed shape is the one that matters for
-Health.last_step_latency_ms.
-
-The model card records the normalisation statistics alongside the graph. Without them the
-ONNX file is unusable -- it expects standardised input, and mu/sd are training-set
-properties that live nowhere else.
+Only the network (evidence) goes in the graph. u = K/S, the quality discount and the
+trigger stay in infer.py so thresholds can be retuned without re-exporting. Batch size is
+fixed at 1. The model card holds mu/sd, without which the graph is unusable.
 """
 
 import argparse
@@ -65,12 +55,7 @@ def build():
 
 
 def build_real():
-    """Load the head train_real.py fitted on M1's real state distribution.
-
-    Deliberately a load, not a retrain: the artifact must be the same model the numbers
-    in real_m1_metrics.json describe. Retraining here would produce a second model that
-    merely resembles it.
-    """
+    """Load the head train_real.py trained, so the artifact matches the reported numbers."""
     from train_real import CHECKPOINT
 
     if not CHECKPOINT.exists():
@@ -85,10 +70,7 @@ def build_real():
 
 
 def export(model, sample, out_path=MODEL_PATH):
-    # external_data=False keeps the weights inside the .onnx rather than in a sidecar
-    # .onnx.data. The exporter defaults to True, which is right for large models and
-    # wrong here: this one is ~16 KB, and a gate artifact that silently depends on a
-    # second file is a deployment trap.
+    # external_data=False keeps the weights inside the .onnx, so there is no second file.
     torch.onnx.export(
         model, (sample,), str(out_path),
         input_names=["state"], output_names=["evidence"],
@@ -159,13 +141,9 @@ def main():
 
 
 def main_real():
-    """Freeze the real-distribution head, alongside (not over) the synthetic artifact.
+    """Freeze the real-data head as edl_real.onnx, beside (not over) the synthetic one.
 
-    Written to edl_real.onnx rather than edl.onnx on purpose. The synthetic artifact is
-    what run_demo.py, infer_one.py and the dashboard fallback describe, and that mock
-    demo is the guaranteed PP1 fallback -- overwriting it in place would silently change
-    the numbers on the page that is meant to be the safe path. `infer.OnnxAUQ.load` takes
-    explicit model_path / card_path, so serving the real head is a load-time choice.
+    The synthetic edl.onnx is the demo fallback and must not change.
     """
     from metacore_contracts.state_schema import FEATURE_NAMES
 
@@ -174,11 +152,7 @@ def main_real():
     sample = torch.zeros(1, d_in)
 
     export(model, sample, REAL_MODEL_PATH)
-    # Seed the verification probe. Unseeded it draws a different input every run, which
-    # makes max_abs_diff_vs_torch irreproducible in the committed card and, worse, leaves
-    # the check a coin flip: a probe far from the data distribution amplifies the
-    # difference, and one run here landed at 1.1e-05 against an atol of 1e-05 -- passing
-    # only on np.allclose's rtol term. The synthetic path is seeded already, via build().
+    # Seed the probe: unseeded, max_abs_diff changes every run and the check can flake.
     torch.manual_seed(ckpt["seed"])
     max_diff = verify(model, torch.randn(1, d_in), REAL_MODEL_PATH)
 

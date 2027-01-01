@@ -1,11 +1,7 @@
-"""Competence-drop trigger: two independent conditions, OR'd, with hysteresis so it
-does not chatter around either boundary.
+"""Competence-drop trigger: two conditions OR'd, with hysteresis against chatter.
 
-Folding both axes into one scalar threshold under-fires on sensing loss: the
-threshold has to sit above the in-distribution u at M1's *nominal* quality, and a
-blackout only pushes u part of the way there. Testing the axes separately fires
-reliably on both, and says which one fired -- which M3 wants anyway, because a
-distribution shift and a sensing failure deserve different System 2 policies.
+One combined threshold under-fires on sensing loss. Separate tests also tell M3 which
+fired, so it can respond differently.
 """
 import numpy as np
 
@@ -30,17 +26,16 @@ class CompetenceDropTrigger:
 
     @classmethod
     def calibrate(cls, id_value_u, value_false_alarm_rate=0.05, of_floor=0.4, hysteresis=2):
-        """Calibrate on PLAIN value-u, not the quality-adjusted u.
-
-        The value threshold must mean "unusual state", independent of how much of it
-        was observed; calibrating it on the combined u would make it drift with M1's
-        data quality and reintroduce the under-firing this class exists to fix.
+        """Calibrate on plain u, so the threshold means "unusual state" whatever the data quality.
         """
         vthr = float(np.quantile(id_value_u, 1.0 - value_false_alarm_rate))
         return cls(vthr, of_floor, hysteresis)
 
-    def update(self, value_u, observed_fraction):
-        v = bool(value_u > self.vthr)
+    def update(self, value_u, observed_fraction, external_alert=False):
+        """`external_alert` (tsunami tower, met bulletin) counts on the value axis, so M3 sees the
+        same four reasons. It fires at once; clearing takes the usual steps.
+        """
+        v = bool(value_u > self.vthr) or bool(external_alert)
         q = bool(observed_fraction < self.of_floor)
         current = (REASON_BOTH if (v and q)
                    else REASON_VALUE if v
@@ -50,7 +45,7 @@ class CompetenceDropTrigger:
         if v or q:
             self._up += 1
             self._down = 0
-            if self._up >= self.h:
+            if self._up >= self.h or external_alert:
                 self.state = True
         else:
             self._down += 1
@@ -58,10 +53,8 @@ class CompetenceDropTrigger:
             if self._down >= self.h:
                 self.state = False
 
-        # The reason has to agree with the state M3 is handed. While the trigger is up
-        # it reports what is firing, latching through the debounce steps where no
-        # condition holds yet the state has not cleared; otherwise it reports none.
-        # Without the latch this returns (True, "none") on the way down.
+        # While the trigger is up the reason must not be "none": keep the last one during the
+        # clearing steps.
         if self.state:
             self.reason = current if current != REASON_NONE else self.reason
         else:

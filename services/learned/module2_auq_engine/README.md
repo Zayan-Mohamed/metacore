@@ -635,3 +635,48 @@ python run_demo.py
 3. **Agree the mock M1→M2 input shape with Zayan** so your adapter matches when his output lands.
 4. **Harden the EDL core:** calibration (ECE, reliability diagram), epistemic/aleatoric split, latency profiling, ONNX export.
 5. **Grow the synthetic scenario set** toward Burevi/Ditwah-like profiles for your paper's OOD evaluation.
+
+## Five-seed evaluation on real M1 states
+
+`python evaluate_real.py` writes `real_eval_seeds.json` (mean ± standard deviation, seeds 0-4).
+Same limits as above: the labels are a constructed proxy, and the out-of-distribution case is
+one episode (3 decay plant-months). The shipped head is unchanged.
+
+| Method | Accuracy | ECE | AURC | Episode AUROC |
+|---|---|---|---|---|
+| Softmax | 0.831 ± 0.003 | 0.142 ± 0.004 | 0.116 ± 0.011 | 0.30 ± 0.29 |
+| MC-Dropout | 0.849 ± 0.008 | 0.077 ± 0.007 | **0.073 ± 0.002** | 0.51 ± 0.24 |
+| Deep ensemble (5) | 0.832 ± 0.002 | 0.121 ± 0.004 | 0.098 ± 0.003 | 0.57 ± 0.25 |
+| EDL | 0.862 ± 0.004 | **0.065 ± 0.012** | 0.080 ± 0.007 | **0.94 ± 0.03** |
+| EDL, no OOD regulariser | 0.863 ± 0.003 | 0.068 ± 0.001 | 0.074 ± 0.001 | 0.49 ± 0.16 |
+
+Stress tests on the EDL head (standardised units):
+
+| Condition | Accuracy | u | u' | Trigger fires |
+|---|---|---|---|---|
+| Clean | 0.862 | 0.18 | 0.26 | 7% |
+| Noise, sigma 0.5 | 0.769 | 0.21 | 0.30 | 10% |
+| Noise, sigma 2.0 | 0.550 | 0.57 | 0.62 | 48% |
+| 25% of readings missing | 0.752 | 0.18 | 0.30 | 62% (± 52) |
+| 50% missing | 0.688 | 0.14 | 0.28 | 81% (± 43) |
+| 75% missing | 0.592 | 0.10 | 0.33 | 100% |
+| One spiked reading | 0.579 | 0.53 | 0.59 | 45% |
+| Ditwah hours (25-30 Nov 2025) | 0.905 | 0.17 | 0.25 | 6% |
+
+What to read from this:
+
+- The regulariser, not the Dirichlet head, gives the episode detection (0.94 against 0.49).
+- MC-Dropout and the no-regulariser ablation rank errors better (AURC) than EDL.
+- **With missing readings, plain u falls while accuracy falls.** Lost values are filled with the
+  training mean, which looks ordinary to the model. Only the sensing floor and u' catch this, and
+  at 25-50% missing it depends on which readings are lost.
+- **Ditwah hours do not read as unusual.** No claim of storm detection can be made from u.
+
+## Outside warning input
+
+`score(..., external_alert=True)` fires the trigger at once and reports reason `value`, so the
+M2 to M3 message is unchanged.
+
+The live pipeline supplies it: `services/orchestrator/app/storm_runner.py` asks Module 4 for the
+storm level, and `m2_runner.py` passes a warning when the current or previous hour is SEVERE or
+worse, reporting `hazard_level` and `storm_alert`. It uses present weather, so it is not an early warning.

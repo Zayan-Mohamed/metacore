@@ -1,12 +1,6 @@
 """ONNX export and batch-1 latency.
 
-Skips cleanly when onnxruntime is absent, the same way M1's calibration tests skip
-without their workbook: the `onnx` extra is optional, so the default lane must stay green
-without it.
-
-Exports a tiny model of its own rather than leaning on the committed edl.onnx -- the
-committed artifact is a full-scale training run, and a test that depended on it could not
-run on a clean checkout that had not executed the export script.
+Skips without onnxruntime. Exports its own tiny model so a clean checkout can run it.
 """
 
 import time

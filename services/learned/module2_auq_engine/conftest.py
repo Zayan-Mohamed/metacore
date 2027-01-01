@@ -1,14 +1,7 @@
 """Shared test setup for Module 2.
 
-Two jobs: put this module's root on sys.path for the repo-wide lane, and train the
-evidential head once for the whole session rather than once per test file.
-
-The prototype lives as flat modules at the service root (edl.py, synthetic_data.py,
-...) and imports them flat, which works when run_demo.py is run from this directory.
-The repo-wide lane runs `pytest services` from the root, where the root pyproject's
-`pythonpath` only adds each service's `src/`. This bridges the two without moving
-files or adding this directory to the shared `pythonpath`, where generic names like
-`contract` and `evaluate` would collide with the other services.
+Puts this module's root on sys.path for the repo-wide test run (the modules import each
+other flat), and trains the evidential head once per session.
 """
 
 import sys
@@ -26,11 +19,7 @@ TRAIN_N = 3000
 
 @pytest.fixture(scope="session")
 def trained_head():
-    """One trained head for the whole session -> (model, mu, sd).
-
-    Training is seeded, so doing it once is identical to doing it per test and saves
-    roughly 18 seconds per test file that would otherwise repeat it.
-    """
+    """One seeded, trained head for the whole session -> (model, mu, sd)."""
     import numpy as np
     import torch
     from edl import EDLNet, edl_mse_loss, kl_to_uniform

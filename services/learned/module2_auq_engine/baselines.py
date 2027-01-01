@@ -1,20 +1,9 @@
-"""Baselines and the OOD-regularisation ablation, for the paper's comparison table.
+"""Baselines and the OOD-regularisation ablation for the comparison table.
 
-Four methods, all on the same architecture, normalisation and training data so the
-comparison is about the uncertainty mechanism and nothing else:
-
-  softmax max-prob   the standard cheap baseline; score = 1 - max softmax probability
-  MC-Dropout (T=20)  the standard Bayesian-ish baseline; score = predictive entropy
-                     over T stochastic passes
-  EDL (ours)         Dirichlet evidence with the OOD-aware regulariser
-  EDL, no OOD-reg    the ablation: identical, with ood_reg = 0
-
-Every score is oriented so that **higher means more out-of-distribution**, which is what
-`evaluate.auroc(pos=ood, neg=id)` expects.
-
-The ablation is the point of this file. Plain EDL is not enough on far-OOD tabular data
--- it extrapolates confidently, exactly as the softmax baseline does -- so the claim that
-the regulariser is load-bearing has to be measured, not asserted.
+Softmax max-prob, MC-Dropout (T=20), EDL, and EDL without the OOD regulariser, all on the
+same architecture and data. Every score is oriented so that higher means more
+out-of-distribution. The ablation shows the regulariser, not the Dirichlet head, is what
+handles far-OOD states.
 """
 
 import time
@@ -36,11 +25,7 @@ DROPOUT_P = 0.2
 
 
 class MLP(nn.Module):
-    """Same shape as EDLNet, but emitting logits rather than evidence.
-
-    Dropout sits after each hidden activation so MC-Dropout has something to sample;
-    at p=0 this is architecturally identical to the EDL trunk.
-    """
+    """Same shape as EDLNet but emits logits. At p=0 it matches the EDL trunk."""
 
     def __init__(self, d_in, k, hidden=HIDDEN, dropout=0.0):
         super().__init__()
@@ -126,11 +111,7 @@ def score_edl(m, x):
 # ------------------------------------------------------------------ latency
 
 def time_scoring(score_fn, x, repeats=5):
-    """Milliseconds per sample for one scoring pass, best of `repeats` after a warm-up.
-
-    Best-of rather than mean: we are after the method's inherent cost, and the tail here
-    is scheduling noise. MC-Dropout pays T forward passes for its score, which is the
-    number that matters for a real-time gate.
+    """Milliseconds per sample, best of `repeats` after a warm-up (scheduling noise excluded).
     """
     score_fn(x)                    # warm up
     best = float("inf")
